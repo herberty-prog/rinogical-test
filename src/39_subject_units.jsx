@@ -74,13 +74,18 @@ const ENGLISH_UNIT_KEYS = ["be", "ippan", "can", "sansho", "gimon", "shinkou", "
 
 /* ---- 理科 ---- */
 const RIKA_UNITS = {
+  kansatsu: {
+    name: "生物の観察と分類のしかた", bossName: "レンズ・ファントム", tokens: ["ルーペ", "線", "観点", "基準", "倍", "ねじ", "目", "分類"],
+    gen: (lv) => genTableProblem(KANSATSU_DATA, lv), explain: KANSATSU_EXPLAIN_SYSTEM, localExplain: localExplainKansatsu,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。器具の使い方なら「何を動かすか」「どの順に合わせるか」を1行で示して。ふつうの顕微鏡や細胞の話には立ち入らないで。",
+  },
   shokubutsu: {
-    name: "植物のなかま", bossName: SUBJECT_META.rika.bossName, tokens: SUBJECT_META.rika.tokens,
+    name: "植物の分類", bossName: SUBJECT_META.rika.bossName, tokens: SUBJECT_META.rika.tokens,
     gen: genRikaProblem, explain: RIKA_EXPLAIN_SYSTEM, localExplain: localExplainRika,
     easier: "「もっとかんたんに」と言われました。その用語の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な植物での例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。中学1年で習わない光合成や蒸散のくわしい話には立ち入らないで。",
   },
   doubutsu: {
-    name: "動物のなかま", bossName: "キメラ・ファング", tokens: ["魚", "鳥", "肺", "えら", "毛", "卵", "骨", "牙"],
+    name: "動物の分類", bossName: "キメラ・ファング", tokens: ["魚", "鳥", "肺", "えら", "毛", "卵", "骨", "牙"],
     gen: (lv) => genTableProblem(DOUBUTSU_DATA, lv), explain: DOUBUTSU_EXPLAIN_SYSTEM, localExplain: localExplainDoubutsu,
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。恒温・変温や進化の話には立ち入らないで。",
   },
@@ -100,7 +105,7 @@ const RIKA_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。天気や天体の話には立ち入らないで。",
   },
 };
-const RIKA_UNIT_KEYS = ["shokubutsu", "doubutsu", "busshitsu", "hikari", "daichi"];
+const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "hikari", "daichi"];
 
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
