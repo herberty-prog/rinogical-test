@@ -282,7 +282,7 @@ for (const [name, g] of gens) {
 // データ表の重複
 const tables = [
   ["KANJI_DATA", d => d.kaki], ["GOI_DATA", d => d.w], ["KIMARI_DATA", d => d.q],
-  ["KOBUN_DATA", d => d.q || d.w], ["RIKA_DATA", d => d.q], ["SHAKAI_DATA", d => d.q],
+  ["KOBUN_DATA", d => d.q || d.w], ["RIKA_DATA", d => d.q], ["KANSATSU_DATA", d => d.q], ["SHAKAI_DATA", d => d.q],
   ["HIREI_TERMS", d => d.q], ["HEIMEN_TERMS", d => d.q], ["KUKAN_TERMS", d => d.q], ["DATA_TERMS", d => d.q],
   ["WH_DATA", d => d.q],
   ["DOUBUTSU_DATA", d => d.q], ["BUSSHITSU_DATA", d => d.q], ["HIKARI_DATA", d => d.q], ["DAICHI_DATA", d => d.q],
