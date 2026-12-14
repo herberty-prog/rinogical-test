@@ -113,7 +113,10 @@ function expectFromV(v) {
     // 理科の計算（フェーズ5）
     case "density": return r1v(v.m / v.V);
     case "mass": return r1v(v.d * v.V);
+    case "volume": return r1v(v.m / v.d);
     case "conc": return v.s / (v.s + v.w) * 100;
+    case "solute": return v.total * v.pct / 100;
+    case "water": return v.total - v.total * v.pct / 100;
     case "sound": return v.s * v.sec;
     case "echo": return v.s * v.sec / 2;
     case "spring": return v.per * v.F;
@@ -285,7 +288,8 @@ const tables = [
   ["KOBUN_DATA", d => d.q || d.w], ["RIKA_DATA", d => d.q], ["KANSATSU_DATA", d => d.q], ["SHAKAI_DATA", d => d.q],
   ["HIREI_TERMS", d => d.q], ["HEIMEN_TERMS", d => d.q], ["KUKAN_TERMS", d => d.q], ["DATA_TERMS", d => d.q],
   ["WH_DATA", d => d.q],
-  ["DOUBUTSU_DATA", d => d.q], ["BUSSHITSU_DATA", d => d.q], ["HIKARI_DATA", d => d.q], ["DAICHI_DATA", d => d.q],
+  ["DOUBUTSU_DATA", d => d.q], ["BUSSHITSU_DATA", d => d.q], ["KITAI_DATA", d => d.q], ["SUIYOUEKI_DATA", d => d.q], ["JOUTAI_DATA", d => d.q],
+  ["HIKARI_DATA", d => d.q], ["DAICHI_DATA", d => d.q],
   ["NIHON_DATA", d => d.q], ["KANKYOU_DATA", d => d.q], ["SHOCHIIKI_DATA", d => d.q], ["KODAI_DATA", d => d.q], ["CHUSEI_DATA", d => d.q],
 ];
 for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fails);
