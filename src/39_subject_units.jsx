@@ -90,9 +90,24 @@ const RIKA_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。恒温・変温や進化の話には立ち入らないで。",
   },
   busshitsu: {
-    name: "身のまわりの物質", bossName: "フラスコ・ミミック", tokens: ["O₂", "CO₂", "H₂", "g/cm³", "%", "℃", "泡", "結晶"],
+    name: "身のまわりの物質とその性質", bossName: "フラスコ・ミミック", tokens: ["g/cm³", "金属", "炎", "有機", "鉄", "cm³", "粉", "光沢"],
     gen: genBusshitsuProblem, explain: BUSSHITSU_EXPLAIN_SYSTEM, localExplain: localExplainBusshitsu,
-    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて。原子・分子の話には立ち入らないで。",
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて。器具の使い方なら手順を順番に1行で示して。原子・分子の話には立ち入らないで。",
+  },
+  kitai: {
+    name: "気体の性質", bossName: "バブル・ジン", tokens: ["泡", "酸素", "水素", "風", "線香", "ポン", "石灰水", "煙"],
+    gen: (lv) => genTableProblem(KITAI_DATA, lv), explain: KITAI_EXPLAIN_SYSTEM, localExplain: localExplainKitai,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。気体の問題なら「何でつくるか」「どう集めるか」「どう確かめるか」のうち、その問題に関係する1つだけを1行で示して。化学式や化学変化の話には立ち入らないで。",
+  },
+  suiyoueki: {
+    name: "水溶液の性質", bossName: "クリスタル・スライム", tokens: ["%", "g", "結晶", "溶質", "溶媒", "ろ過", "粒", "しずく"],
+    gen: genSuiyouekiProblem, explain: SUIYOUEKI_EXPLAIN_SYSTEM, localExplain: localExplainSuiyoueki,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて（溶液＝溶質＋水）。イオンや原子・分子の話には立ち入らないで。",
+  },
+  joutai: {
+    name: "物質の姿と状態変化", bossName: "メルト・シフター", tokens: ["℃", "氷", "湯気", "固体", "液体", "気体", "融点", "沸点"],
+    gen: (lv) => genTableProblem(JOUTAI_DATA, lv), explain: JOUTAI_EXPLAIN_SYSTEM, localExplain: localExplainJoutai,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。状態変化なら、粒の間隔が広がる・せまくなるイメージで1行で示して。原子・分子や化学変化の話には立ち入らないで。",
   },
   hikari: {
     name: "光・音・力", bossName: "プリズム・ナイト", tokens: ["光", "音", "N", "Hz", "焦点", "反射", "ばね", "屈折"],
@@ -105,7 +120,7 @@ const RIKA_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。天気や天体の話には立ち入らないで。",
   },
 };
-const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "hikari", "daichi"];
+const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kitai", "suiyoueki", "joutai", "hikari", "daichi"];
 
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
