@@ -124,13 +124,23 @@ const RIKA_UNITS = {
     gen: genChikaraProblem, explain: CHIKARA_EXPLAIN_SYSTEM, localExplain: localExplainChikara,
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて（100gで約1N、のびは力に比例）。電流や運動とエネルギー・水圧・浮力の話には立ち入らないで。",
   },
-  daichi: {
-    name: "大地の変化", bossName: "ガイア・タイタン", tokens: ["P波", "S波", "震度", "岩", "化石", "火山", "層", "断層"],
-    gen: genDaichiProblem, explain: DAICHI_EXPLAIN_SYSTEM, localExplain: localExplainDaichi,
-    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。天気や天体の話には立ち入らないで。",
+  kazan: {
+    name: "火をふく大地", bossName: "マグマ・ドレイク", tokens: ["火山", "溶岩", "斑晶", "石基", "石英", "鉱物", "灰", "岩"],
+    gen: (lv) => genTableProblem(KAZAN_DATA, lv), explain: KAZAN_EXPLAIN_SYSTEM, localExplain: localExplainKazan,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。火山は「ねばりけの強さと形・色・噴火」、岩石は「冷え方と組織」のセットで1行で示して。天気や天体の話には立ち入らないで。",
+  },
+  jishin: {
+    name: "動き続ける大地", bossName: "ガイア・タイタン", tokens: ["P波", "S波", "震源", "震央", "震度", "M", "断層", "隆起"],
+    gen: genJishinProblem, explain: JISHIN_EXPLAIN_SYSTEM, localExplain: localExplainJishin,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて（速さ＝距離÷時間、時間＝距離÷速さ）。天気や天体の話には立ち入らないで。",
+  },
+  chisou: {
+    name: "地層から読みとる大地の変化", bossName: "クロノ・ストラタ", tokens: ["層", "れき", "砂", "泥", "化石", "時代", "塩酸", "波"],
+    gen: (lv) => genTableProblem(CHISOU_DATA, lv), explain: CHISOU_EXPLAIN_SYSTEM, localExplain: localExplainChisou,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。地層や化石の問題なら「下ほど古い」「示相＝環境・示準＝時代」など1行で結びつけて。天気や天体の話には立ち入らないで。",
   },
 };
-const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kitai", "suiyoueki", "joutai", "hikari", "oto", "chikara", "daichi"];
+const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kitai", "suiyoueki", "joutai", "hikari", "oto", "chikara", "kazan", "jishin", "chisou"];
 
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
