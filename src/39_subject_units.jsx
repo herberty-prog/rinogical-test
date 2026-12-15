@@ -110,9 +110,19 @@ const RIKA_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。状態変化なら、粒の間隔が広がる・せまくなるイメージで1行で示して。原子・分子や化学変化の話には立ち入らないで。",
   },
   hikari: {
-    name: "光・音・力", bossName: "プリズム・ナイト", tokens: ["光", "音", "N", "Hz", "焦点", "反射", "ばね", "屈折"],
-    gen: genHikariProblem, explain: HIKARI_EXPLAIN_SYSTEM, localExplain: localExplainHikari,
-    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて。電流やエネルギーの話には立ち入らないで。",
+    name: "光の世界", bossName: "プリズム・ナイト", tokens: ["光", "鏡", "反射", "屈折", "焦点", "実像", "虚像", "虹"],
+    gen: (lv) => genTableProblem(HIKARI_DATA, lv), explain: HIKARI_EXPLAIN_SYSTEM, localExplain: localExplainHikari,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。光の問題なら、光の道すじや鏡・凸レンズの焦点との位置関係を1行でイメージさせて。電流や運動とエネルギー・水圧・浮力の話には立ち入らないで。",
+  },
+  oto: {
+    name: "音の世界", bossName: "エコー・バンシー", tokens: ["音", "Hz", "振幅", "振動", "弦", "340m", "波", "響"],
+    gen: genOtoProblem, explain: OTO_EXPLAIN_SYSTEM, localExplain: localExplainOto,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて（やまびこは往復÷2）。電流や運動とエネルギー・水圧・浮力の話には立ち入らないで。",
+  },
+  chikara: {
+    name: "力の世界", bossName: "グラビティ・ゴーレム", tokens: ["N", "重力", "ばね", "弾性", "摩擦", "質量", "抗力", "矢印"],
+    gen: genChikaraProblem, explain: CHIKARA_EXPLAIN_SYSTEM, localExplain: localExplainChikara,
+    easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。計算の問題なら、式を言葉で1行で示してから数を入れて（100gで約1N、のびは力に比例）。電流や運動とエネルギー・水圧・浮力の話には立ち入らないで。",
   },
   daichi: {
     name: "大地の変化", bossName: "ガイア・タイタン", tokens: ["P波", "S波", "震度", "岩", "化石", "火山", "層", "断層"],
@@ -120,7 +130,7 @@ const RIKA_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語や考え方の覚え方を、別の切り口（名前の漢字の意味、対になる用語とのセット、身近な例えなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。天気や天体の話には立ち入らないで。",
   },
 };
-const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kitai", "suiyoueki", "joutai", "hikari", "daichi"];
+const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kitai", "suiyoueki", "joutai", "hikari", "oto", "chikara", "daichi"];
 
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
