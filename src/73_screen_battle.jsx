@@ -48,6 +48,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const [explain, setExplain] = useState("");
   const [explaining, setExplaining] = useState(false);
   const convo = useRef([]);
+  const winTimer = useRef(null);
+  useEffect(() => () => clearTimeout(winTimer.current), []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
   async function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
@@ -123,13 +125,13 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         const nextCur = xp >= need ? { level: cur.level + 1, xp: 0 } : { level: cur.level, xp };
         return { ...pl, coins, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
       });
-      if (nb <= 0) { setTimeout(onWin, 900); }
+      if (nb <= 0) { winTimer.current = setTimeout(onWin, 1500); } // とどめの演出が終わってから
     } else {
       setMood("sad");
       setCombo(0);
       setHp(h => Math.max(0, h - TAKE_DMG));
       convo.current = [];
-      fetchExplain();
+      if (hp > TAKE_DMG) fetchExplain(); // 負けたときは解説パネルを出さないので呼ばない
     }
   }
 
@@ -165,25 +167,33 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   }
 
   const dead = hp <= 0;
+  const pinch = isPinch(hp), chance = isChance(bossHP, combo), defeated = bossHP <= 0;
 
   return (
     <div style={{ animation: "rino-pop .35s ease" }}>
+      {/* ピンチ：画面のふちが赤くゆっくり光る ／ とどめ：画面が1回だけやわらかく光る */}
+      {pinch && !defeated && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none", boxShadow: `inset 0 0 70px ${C.danger}`, opacity: .5, animation: "rino-pinch 2.8s ease-in-out infinite" }} />}
+      {defeated && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none", background: "#fff8e0", opacity: 0, animation: "rino-flash .9s ease" }} />}
       <HUD level={prog.level} coins={player.coins} name={nickname} />
-      <div style={{ ...clay(C.bg1), padding: 14, marginBottom: 12 }}>
+      <div style={{ ...clay(C.bg1), padding: 14, marginBottom: 12, position: "relative" }}>
         <div style={{ textAlign: "center", fontWeight: 900, color: C.danger, marginBottom: 4 }}>👾 {meta.bossName}</div>
-        <DarkNumber hit={bossHit} tokens={meta.tokens} />
+        <DarkNumber hit={bossHit} chance={chance} defeated={defeated} tokens={meta.tokens} />
+        {chance && <div style={{ position: "absolute", top: 40, right: 14, zIndex: 1, background: C.gold, color: C.bg0, fontWeight: 900, fontSize: 16, padding: "4px 12px", borderRadius: 999, animation: "rino-pop .35s ease" }}>{t("chanceLabel")}</div>}
         <HPBar label={t("bossHP")} value={bossHP} max={BOSS_HP} color={C.danger} />
       </div>
 
       <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginBottom: 10 }}>
+        <div style={dead ? { transform: "rotate(14deg) translateY(8px)", opacity: .75, animation: "rino-faint .8s ease" } : undefined}>
         <Hero accent={char?.accent} mood={mood} size={92} src={assetUrl(char?.img)}
           lottieSet={char && char.id && LOTTIE.chars[char.id] ? {
             idle: assetUrl(LOTTIE.chars[char.id].idle),
             happy: assetUrl(LOTTIE.chars[char.id].happy),
             sad: assetUrl(LOTTIE.chars[char.id].sad),
           } : null} />
+        </div>
         <div style={{ flex: 1 }}>
-          <div style={{ minHeight: 26, textAlign: "right" }}>
+          <div style={{ minHeight: 26, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontWeight: 900, fontSize: 16, color: C.danger }}>{pinch ? t("pinchLabel") : ""}</span>
             {combo >= 2 && <span key={combo} style={{ display: "inline-block", fontWeight: 900, fontSize: 18, color: C.gold, animation: "rino-pop .35s ease" }}>{t("comboCount", combo)}</span>}
           </div>
           <HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} />
@@ -192,6 +202,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
 
       {dead ? (
         <div style={{ ...clay(C.bg1), padding: 18, textAlign: "center" }}>
+          <p style={{ color: C.peach, fontWeight: 900, margin: "0 0 10px" }}>{meta.teacher}：{t("loseCheer")}{bossHP < BOSS_HP && t("loseKeep")}</p>
+          {problem && <p style={{ color: C.mint, fontWeight: 800, margin: "0 0 10px" }}>{t("loseAnswer", problem.a)}</p>}
           <p style={{ fontWeight: 800, marginBottom: 12 }}>{t("deadMsg")}<br />{t("deadMsg2")}</p>
           <Btn full bg={C.aqua} onClick={() => { setHp(PLAYER_HP); nextProblem(); }}>
             <RefreshCw size={18} style={{ verticalAlign: "-3px" }} /> {t("retry")}

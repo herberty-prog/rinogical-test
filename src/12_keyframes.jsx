@@ -13,6 +13,12 @@ function Keyframes() {
       @keyframes rino-pop { 0%{transform:scale(.85);opacity:0} 100%{transform:scale(1);opacity:1} }
       @keyframes rino-rune { 0%,100%{opacity:.18} 50%{opacity:.5} }
       @keyframes rino-glow { 0%,100%{box-shadow:0 0 18px rgba(110,231,224,.35)} 50%{box-shadow:0 0 34px rgba(110,231,224,.7)} }
+      @keyframes rino-pinch { 0%,100%{opacity:.35} 50%{opacity:.65} }
+      @keyframes rino-chance { 0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2deg)} }
+      @keyframes rino-defeat { 0%{opacity:1;transform:scale(1);filter:brightness(1)} 30%{opacity:1;transform:scale(1.05);filter:brightness(1.6)} 100%{opacity:0;transform:scale(.6) translateY(40px);filter:brightness(1.6)} }
+      @keyframes rino-flash { 0%{opacity:0} 30%{opacity:.22} 100%{opacity:0} }
+      @keyframes rino-lightup { 0%{opacity:0;transform:translateY(20px) scale(.5)} 35%{opacity:1} 100%{opacity:0;transform:translateY(-90px) scale(1)} }
+      @keyframes rino-faint { 0%{transform:rotate(0)} 100%{transform:rotate(14deg) translateY(8px)} }
       .rino-btn{transition:transform .12s ease, filter .12s ease; -webkit-tap-highlight-color:transparent;}
       .rino-btn:active{transform:scale(.96)}
       .rino-btn:focus-visible{outline:3px solid ${C.aqua}; outline-offset:3px}

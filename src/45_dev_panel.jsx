@@ -77,7 +77,7 @@ const PROGRESS = [
     { t: "打ち合わせ（何をどの順で入れるか決める）", done: true },
     { t: "順番1：ルールのファイルを作る", done: true },
     { t: "順番2：ボスHP150とコンボ", done: true },
-    { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: false },
+    { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: true },
     { t: "順番4：MPと魔法4つ", done: false },
   ]},
   { phase: "フェーズ5の続き：部屋を教科書の章ごとに分ける（目次の写真待ち）", future: true, items: [

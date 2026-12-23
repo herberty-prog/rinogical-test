@@ -324,6 +324,10 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
   let hp = get("BOSS_HP"), n = 0;
   while (hp > 0 && n < 99) hp -= dmg(++n);
   if (n !== 5) fails.push(`全問正解で勝つまで ${n}問（正しくは 5問）`);
+  // 演出の条件：ピンチ＝あと1問まちがえると負け、チャンス＝次の正解で倒せる（コンボ込み）
+  const pinch = get("isPinch"), chance = get("isChance");
+  for (const [h, w] of [[100, false], [40, false], [20, true], [0, false]]) if (pinch(h) !== w) fails.push(`HP${h}のピンチ判定が ${pinch(h)}`);
+  for (const [b, c, w] of [[25, 0, true], [30, 0, false], [30, 1, true], [35, 1, false], [35, 2, true], [0, 3, false]]) if (chance(b, c) !== w) fails.push(`ボスHP${b}・${c}コンボのチャンス判定が ${chance(b, c)}`);
 }
 const uniq = [...new Set(fails)];
 console.log("りのじかる 問題チェック\n" + report.map(r => "  " + r).join("\n"));

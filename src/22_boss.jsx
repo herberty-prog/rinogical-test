@@ -1,5 +1,5 @@
 /* ================= ボス：ダーク・ナンバー ================= */
-function DarkNumber({ hit, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
+function DarkNumber({ hit, chance = false, defeated = false, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
   const [imgErr, setImgErr] = useState(false);
   const useImg = src && !imgErr;
   const nums = tokens && tokens.length ? tokens : ["7", "-3", "5", "-8", "0", "-1", "9", "-4"];
@@ -13,7 +13,16 @@ function DarkNumber({ hit, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
           animation: `rino-numrise ${2.4 + (i % 4) * 0.5}s ease-in-out ${i * 0.3}s infinite`,
         }}>{n}</span>
       ))}
-      <div style={{ animation: hit ? "rino-hit .45s ease" : "rino-slime 2.6s ease-in-out infinite" }}>
+      {/* とどめ：光の粒がのぼる */}
+      {defeated && [0, 1, 2, 3, 4, 5, 6, 7].map(i => (
+        <span key={"light" + i} style={{ position: "absolute", left: 40 + i * 21, top: 90 + (i % 3) * 22, width: 10 + (i % 3) * 4, height: 10 + (i % 3) * 4,
+          borderRadius: "50%", background: i % 2 ? C.gold : C.aqua, boxShadow: `0 0 12px ${i % 2 ? C.gold : C.aqua}`, opacity: 0,
+          animation: `rino-lightup 1.2s ease-out ${0.2 + i * 0.05}s both` }} />
+      ))}
+      <div style={{
+        opacity: defeated ? 0 : 1,
+        filter: chance && !defeated ? `drop-shadow(0 0 14px ${C.gold})` : undefined,
+        animation: defeated ? "rino-defeat 1.2s ease forwards" : hit ? "rino-hit .45s ease" : chance ? "rino-chance 1.8s ease-in-out infinite" : "rino-slime 2.6s ease-in-out infinite" }}>
         {useImg ? (
           <img src={src} alt="" width={200} height={170} onError={() => setImgErr(true)}
             style={{ objectFit: "contain", display: "block", margin: "0 auto" }} />
