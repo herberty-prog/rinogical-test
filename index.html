@@ -4489,6 +4489,7 @@ const STR = {
     bossName: "ダーク・ナンバー",
     bossHP: "ボスHP",
     hpOf: (n) => `${n} のHP`,
+    comboCount: (n) => `${n}コンボ！`,
     deadMsg: "だいじょうぶ、まだいける！🌱",
     deadMsg2: "もう一度ちょうせんしよう。",
     retry: "もう一回",
@@ -4606,7 +4607,7 @@ const PROGRESS = [
   { phase: "バトルの強化（2026-12-23 打ち合わせ済み・決定は docs/game-design.md）", future: true, items: [
     { t: "打ち合わせ（何をどの順で入れるか決める）", done: true },
     { t: "順番1：ルールのファイルを作る", done: true },
-    { t: "順番2：ボスHP150とコンボ", done: false },
+    { t: "順番2：ボスHP150とコンボ", done: true },
     { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: false },
     { t: "順番4：MPと魔法4つ", done: false },
   ]},
@@ -5201,7 +5202,14 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
 }
 
 /* バトルのルール（数値と計算だけ。画面の部品は入れない）。決定は docs/game-design.md */
-const BOSS_HP = 100, PLAYER_HP = 100, HIT_DMG = 25, TAKE_DMG = 20;
+const BOSS_HP = 150, PLAYER_HP = 100, HIT_DMG = 25, TAKE_DMG = 20;
+
+/* コンボ：連続正解の2問目は+5、3問目からは+10（上限） */
+const COMBO_STEP = 5, COMBO_BONUS_MAX = 10;
+// combo は「今の正解も入れた連続正解の数」（1から）
+function hitDamage(combo) {
+  return HIT_DMG + Math.min(COMBO_STEP * (combo - 1), COMBO_BONUS_MAX);
+}
 
 /* ---------- バトル ---------- */
 
@@ -5240,6 +5248,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     : (SUBJECT_META[subjectKey] || SUBJECT_META.math);
   const [bossHP, setBossHP] = useState(BOSS_HP);
   const [hp, setHp] = useState(PLAYER_HP);
+  const [combo, setCombo] = useState(0); // 連続正解の数
   const [problem, setProblem] = useState(null);
   const [choices, setChoices] = useState([]);
   const [mood, setMood] = useState("idle");
@@ -5317,7 +5326,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     if (correct) {
       setMood("happy");
       setBossHit(true); setTimeout(() => setBossHit(false), 500);
-      const nb = Math.max(0, bossHP - HIT_DMG); setBossHP(nb);
+      const nc = combo + 1; setCombo(nc);
+      const nb = Math.max(0, bossHP - hitDamage(nc)); setBossHP(nb);
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
         const xp = cur.xp + 1;
@@ -5329,6 +5339,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       if (nb <= 0) { setTimeout(onWin, 900); }
     } else {
       setMood("sad");
+      setCombo(0);
       setHp(h => Math.max(0, h - TAKE_DMG));
       convo.current = [];
       fetchExplain();
@@ -5384,7 +5395,12 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             happy: assetUrl(LOTTIE.chars[char.id].happy),
             sad: assetUrl(LOTTIE.chars[char.id].sad),
           } : null} />
-        <div style={{ flex: 1 }}><HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} /></div>
+        <div style={{ flex: 1 }}>
+          <div style={{ minHeight: 26, textAlign: "right" }}>
+            {combo >= 2 && <span key={combo} style={{ display: "inline-block", fontWeight: 900, fontSize: 18, color: C.gold, animation: "rino-pop .35s ease" }}>{t("comboCount", combo)}</span>}
+          </div>
+          <HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} />
+        </div>
       </div>
 
       {dead ? (
