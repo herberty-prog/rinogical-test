@@ -10,8 +10,8 @@ function Hero({ mood = "idle", accent = C.lav, size = 200, src = null, lottieSet
     mood === "happy" ? "M78 138 Q100 168 122 138" :
     mood === "sad" ? "M80 150 Q100 134 120 150" :
     "M84 142 Q100 156 116 142";
-  // ① Lottieがあればそれを再生（mood別→idle→画像→SVG の順にフォールバック）
-  const lottiePick = lottieSet ? (lottieSet[mood] || lottieSet.idle || null) : null;
+  // ① その表情のLottieがあればそれを再生（無ければ画像→SVG の順にフォールバック）
+  const lottiePick = lottieSet ? (lottieSet[mood] || null) : null;
   if (lottiePick && !lottieErr) {
     return (
       <div style={{ width: size, height: size, position: "relative" }}>

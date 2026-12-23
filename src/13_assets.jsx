@@ -27,8 +27,8 @@ const ASSETS = {
    ・ファイルが無い／読めない場合は onFail が呼ばれ、Heroが従来の画像/SVGに自動で戻る。 */
 const LOTTIE = {
   chars: {
-    // 表情ごとにファイルを分ける。無いものは idle にフォールバック→それも無ければ画像/SVG。
-    myao: { idle: "lottie/myao_idle.json", happy: "lottie/myao_happy.json", sad: "lottie/myao_sad.json" },
-    ruu:  { idle: "lottie/ruu_idle.json",  happy: "lottie/ruu_happy.json",  sad: "lottie/ruu_sad.json" },
+    // 表情ごとにファイルを分ける。書いていない表情は、画像（無ければSVG）で表示する。
+    // myao の happy / sad と ruu の3つは仮の紫の丸なので使わない。本物ができたらここに足す。
+    myao: { idle: "lottie/myao_idle.json" },
   },
 };

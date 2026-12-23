@@ -7,7 +7,7 @@ function Victory({ char, level, coins, nickname, onHome }) {
   } : null;
   return (
     <div style={{ textAlign: "center", animation: "rino-pop .4s ease" }}>
-      <div style={{ position: "relative" }}>
+      <div style={{ display: "flex", justifyContent: "center" }}>
         <Hero accent={char?.accent} mood="happy" size={170} src={assetUrl(char?.img)} lottieSet={heroLottieSet} />
       </div>
       <h2 style={{ fontSize: 26, fontWeight: 900, color: C.gold, textShadow: `0 0 20px ${C.gold}` }}>{t("sealBroken")}</h2>
