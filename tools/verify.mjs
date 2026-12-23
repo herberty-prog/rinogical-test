@@ -317,6 +317,14 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
   }
 }
 
+// バトルのルール（73_battle_rules.jsx）：コンボのダメージと、全問正解なら5問で勝てること。決定は docs/game-design.md
+{
+  const dmg = get("hitDamage"), want = [25, 30, 35, 35, 35];
+  want.forEach((w, i) => { if (dmg(i + 1) !== w) fails.push(`コンボ${i + 1}のダメージが ${dmg(i + 1)}（正しくは ${w}）`); });
+  let hp = get("BOSS_HP"), n = 0;
+  while (hp > 0 && n < 99) hp -= dmg(++n);
+  if (n !== 5) fails.push(`全問正解で勝つまで ${n}問（正しくは 5問）`);
+}
 const uniq = [...new Set(fails)];
 console.log("りのじかる 問題チェック\n" + report.map(r => "  " + r).join("\n"));
 if (uniq.length) {

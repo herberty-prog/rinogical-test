@@ -105,6 +105,7 @@ const STR = {
     bossName: "ダーク・ナンバー",
     bossHP: "ボスHP",
     hpOf: (n) => `${n} のHP`,
+    comboCount: (n) => `${n}コンボ！`,
     deadMsg: "だいじょうぶ、まだいける！🌱",
     deadMsg2: "もう一度ちょうせんしよう。",
     retry: "もう一回",

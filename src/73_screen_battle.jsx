@@ -35,6 +35,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     : (SUBJECT_META[subjectKey] || SUBJECT_META.math);
   const [bossHP, setBossHP] = useState(BOSS_HP);
   const [hp, setHp] = useState(PLAYER_HP);
+  const [combo, setCombo] = useState(0); // 連続正解の数
   const [problem, setProblem] = useState(null);
   const [choices, setChoices] = useState([]);
   const [mood, setMood] = useState("idle");
@@ -112,7 +113,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     if (correct) {
       setMood("happy");
       setBossHit(true); setTimeout(() => setBossHit(false), 500);
-      const nb = Math.max(0, bossHP - HIT_DMG); setBossHP(nb);
+      const nc = combo + 1; setCombo(nc);
+      const nb = Math.max(0, bossHP - hitDamage(nc)); setBossHP(nb);
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
         const xp = cur.xp + 1;
@@ -124,6 +126,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       if (nb <= 0) { setTimeout(onWin, 900); }
     } else {
       setMood("sad");
+      setCombo(0);
       setHp(h => Math.max(0, h - TAKE_DMG));
       convo.current = [];
       fetchExplain();
@@ -179,7 +182,12 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             happy: assetUrl(LOTTIE.chars[char.id].happy),
             sad: assetUrl(LOTTIE.chars[char.id].sad),
           } : null} />
-        <div style={{ flex: 1 }}><HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} /></div>
+        <div style={{ flex: 1 }}>
+          <div style={{ minHeight: 26, textAlign: "right" }}>
+            {combo >= 2 && <span key={combo} style={{ display: "inline-block", fontWeight: 900, fontSize: 18, color: C.gold, animation: "rino-pop .35s ease" }}>{t("comboCount", combo)}</span>}
+          </div>
+          <HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} />
+        </div>
       </div>
 
       {dead ? (

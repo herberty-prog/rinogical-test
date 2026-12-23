@@ -76,7 +76,7 @@ const PROGRESS = [
   { phase: "バトルの強化（2026-12-23 打ち合わせ済み・決定は docs/game-design.md）", future: true, items: [
     { t: "打ち合わせ（何をどの順で入れるか決める）", done: true },
     { t: "順番1：ルールのファイルを作る", done: true },
-    { t: "順番2：ボスHP150とコンボ", done: false },
+    { t: "順番2：ボスHP150とコンボ", done: true },
     { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: false },
     { t: "順番4：MPと魔法4つ", done: false },
   ]},
