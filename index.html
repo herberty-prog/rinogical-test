@@ -318,6 +318,12 @@ function Keyframes() {
       @keyframes rino-pop { 0%{transform:scale(.85);opacity:0} 100%{transform:scale(1);opacity:1} }
       @keyframes rino-rune { 0%,100%{opacity:.18} 50%{opacity:.5} }
       @keyframes rino-glow { 0%,100%{box-shadow:0 0 18px rgba(110,231,224,.35)} 50%{box-shadow:0 0 34px rgba(110,231,224,.7)} }
+      @keyframes rino-pinch { 0%,100%{opacity:.35} 50%{opacity:.65} }
+      @keyframes rino-chance { 0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2deg)} }
+      @keyframes rino-defeat { 0%{opacity:1;transform:scale(1);filter:brightness(1)} 30%{opacity:1;transform:scale(1.05);filter:brightness(1.6)} 100%{opacity:0;transform:scale(.6) translateY(40px);filter:brightness(1.6)} }
+      @keyframes rino-flash { 0%{opacity:0} 30%{opacity:.22} 100%{opacity:0} }
+      @keyframes rino-lightup { 0%{opacity:0;transform:translateY(20px) scale(.5)} 35%{opacity:1} 100%{opacity:0;transform:translateY(-90px) scale(1)} }
+      @keyframes rino-faint { 0%{transform:rotate(0)} 100%{transform:rotate(14deg) translateY(8px)} }
       .rino-btn{transition:transform .12s ease, filter .12s ease; -webkit-tap-highlight-color:transparent;}
       .rino-btn:active{transform:scale(.96)}
       .rino-btn:focus-visible{outline:3px solid ${C.aqua}; outline-offset:3px}
@@ -355,9 +361,9 @@ const ASSETS = {
    ・ファイルが無い／読めない場合は onFail が呼ばれ、Heroが従来の画像/SVGに自動で戻る。 */
 const LOTTIE = {
   chars: {
-    // 表情ごとにファイルを分ける。無いものは idle にフォールバック→それも無ければ画像/SVG。
-    myao: { idle: "lottie/myao_idle.json", happy: "lottie/myao_happy.json", sad: "lottie/myao_sad.json" },
-    ruu:  { idle: "lottie/ruu_idle.json",  happy: "lottie/ruu_happy.json",  sad: "lottie/ruu_sad.json" },
+    // 表情ごとにファイルを分ける。書いていない表情は、画像（無ければSVG）で表示する。
+    // myao の happy / sad と ruu の3つは仮の紫の丸なので使わない。本物ができたらここに足す。
+    myao: { idle: "lottie/myao_idle.json" },
   },
 };
 
@@ -399,8 +405,8 @@ function Hero({ mood = "idle", accent = C.lav, size = 200, src = null, lottieSet
     mood === "happy" ? "M78 138 Q100 168 122 138" :
     mood === "sad" ? "M80 150 Q100 134 120 150" :
     "M84 142 Q100 156 116 142";
-  // ① Lottieがあればそれを再生（mood別→idle→画像→SVG の順にフォールバック）
-  const lottiePick = lottieSet ? (lottieSet[mood] || lottieSet.idle || null) : null;
+  // ① その表情のLottieがあればそれを再生（無ければ画像→SVG の順にフォールバック）
+  const lottiePick = lottieSet ? (lottieSet[mood] || null) : null;
   if (lottiePick && !lottieErr) {
     return (
       <div style={{ width: size, height: size, position: "relative" }}>
@@ -470,7 +476,7 @@ function Hero({ mood = "idle", accent = C.lav, size = 200, src = null, lottieSet
 }
 
 /* ================= ボス：ダーク・ナンバー ================= */
-function DarkNumber({ hit, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
+function DarkNumber({ hit, chance = false, defeated = false, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
   const [imgErr, setImgErr] = useState(false);
   const useImg = src && !imgErr;
   const nums = tokens && tokens.length ? tokens : ["7", "-3", "5", "-8", "0", "-1", "9", "-4"];
@@ -484,7 +490,16 @@ function DarkNumber({ hit, src = assetUrl(ASSETS.bosses.darknumber), tokens }) {
           animation: `rino-numrise ${2.4 + (i % 4) * 0.5}s ease-in-out ${i * 0.3}s infinite`,
         }}>{n}</span>
       ))}
-      <div style={{ animation: hit ? "rino-hit .45s ease" : "rino-slime 2.6s ease-in-out infinite" }}>
+      {/* とどめ：光の粒がのぼる */}
+      {defeated && [0, 1, 2, 3, 4, 5, 6, 7].map(i => (
+        <span key={"light" + i} style={{ position: "absolute", left: 40 + i * 21, top: 90 + (i % 3) * 22, width: 10 + (i % 3) * 4, height: 10 + (i % 3) * 4,
+          borderRadius: "50%", background: i % 2 ? C.gold : C.aqua, boxShadow: `0 0 12px ${i % 2 ? C.gold : C.aqua}`, opacity: 0,
+          animation: `rino-lightup 1.2s ease-out ${0.2 + i * 0.05}s both` }} />
+      ))}
+      <div style={{
+        opacity: defeated ? 0 : 1,
+        filter: chance && !defeated ? `drop-shadow(0 0 14px ${C.gold})` : undefined,
+        animation: defeated ? "rino-defeat 1.2s ease forwards" : hit ? "rino-hit .45s ease" : chance ? "rino-chance 1.8s ease-in-out infinite" : "rino-slime 2.6s ease-in-out infinite" }}>
         {useImg ? (
           <img src={src} alt="" width={200} height={170} onError={() => setImgErr(true)}
             style={{ objectFit: "contain", display: "block", margin: "0 auto" }} />
@@ -4490,6 +4505,11 @@ const STR = {
     bossHP: "ボスHP",
     hpOf: (n) => `${n} のHP`,
     comboCount: (n) => `${n}コンボ！`,
+    pinchLabel: "ピンチ！",
+    chanceLabel: "あと一撃！",
+    loseCheer: "ここまでよくがんばったね。",
+    loseKeep: "ボスのHPはへったままだよ！",
+    loseAnswer: (a) => `さっきの正解は ${a}`,
     deadMsg: "だいじょうぶ、まだいける！🌱",
     deadMsg2: "もう一度ちょうせんしよう。",
     retry: "もう一回",
@@ -4608,7 +4628,7 @@ const PROGRESS = [
     { t: "打ち合わせ（何をどの順で入れるか決める）", done: true },
     { t: "順番1：ルールのファイルを作る", done: true },
     { t: "順番2：ボスHP150とコンボ", done: true },
-    { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: false },
+    { t: "順番3：ピンチ・チャンス・勝ち負けの演出", done: true },
     { t: "順番4：MPと魔法4つ", done: false },
   ]},
   { phase: "フェーズ5の続き：部屋を教科書の章ごとに分ける（目次の写真待ち）", future: true, items: [
@@ -5211,6 +5231,16 @@ function hitDamage(combo) {
   return HIT_DMG + Math.min(COMBO_STEP * (combo - 1), COMBO_BONUS_MAX);
 }
 
+/* 演出の条件 */
+// ピンチ：あと1問まちがえると負けるとき
+function isPinch(hp) {
+  return hp > 0 && hp <= TAKE_DMG;
+}
+// チャンス：次の正解で倒せるとき（コンボ込みのダメージで判定）。combo は今の連続正解の数
+function isChance(bossHP, combo) {
+  return bossHP > 0 && bossHP <= hitDamage(combo + 1);
+}
+
 /* ---------- バトル ---------- */
 
 /* 問題文の中の「答える対象の言葉」だけを目立たせる表示部品。
@@ -5261,6 +5291,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const [explain, setExplain] = useState("");
   const [explaining, setExplaining] = useState(false);
   const convo = useRef([]);
+  const winTimer = useRef(null);
+  useEffect(() => () => clearTimeout(winTimer.current), []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
   async function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
@@ -5336,13 +5368,13 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         const nextCur = xp >= need ? { level: cur.level + 1, xp: 0 } : { level: cur.level, xp };
         return { ...pl, coins, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
       });
-      if (nb <= 0) { setTimeout(onWin, 900); }
+      if (nb <= 0) { winTimer.current = setTimeout(onWin, 1500); } // とどめの演出が終わってから
     } else {
       setMood("sad");
       setCombo(0);
       setHp(h => Math.max(0, h - TAKE_DMG));
       convo.current = [];
-      fetchExplain();
+      if (hp > TAKE_DMG) fetchExplain(); // 負けたときは解説パネルを出さないので呼ばない
     }
   }
 
@@ -5378,25 +5410,33 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   }
 
   const dead = hp <= 0;
+  const pinch = isPinch(hp), chance = isChance(bossHP, combo), defeated = bossHP <= 0;
 
   return (
     <div style={{ animation: "rino-pop .35s ease" }}>
+      {/* ピンチ：画面のふちが赤くゆっくり光る ／ とどめ：画面が1回だけやわらかく光る */}
+      {pinch && !defeated && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none", boxShadow: `inset 0 0 70px ${C.danger}`, opacity: .5, animation: "rino-pinch 2.8s ease-in-out infinite" }} />}
+      {defeated && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none", background: "#fff8e0", opacity: 0, animation: "rino-flash .9s ease" }} />}
       <HUD level={prog.level} coins={player.coins} name={nickname} />
-      <div style={{ ...clay(C.bg1), padding: 14, marginBottom: 12 }}>
+      <div style={{ ...clay(C.bg1), padding: 14, marginBottom: 12, position: "relative" }}>
         <div style={{ textAlign: "center", fontWeight: 900, color: C.danger, marginBottom: 4 }}>👾 {meta.bossName}</div>
-        <DarkNumber hit={bossHit} tokens={meta.tokens} />
+        <DarkNumber hit={bossHit} chance={chance} defeated={defeated} tokens={meta.tokens} />
+        {chance && <div style={{ position: "absolute", top: 40, right: 14, zIndex: 1, background: C.gold, color: C.bg0, fontWeight: 900, fontSize: 16, padding: "4px 12px", borderRadius: 999, animation: "rino-pop .35s ease" }}>{t("chanceLabel")}</div>}
         <HPBar label={t("bossHP")} value={bossHP} max={BOSS_HP} color={C.danger} />
       </div>
 
       <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginBottom: 10 }}>
+        <div style={dead ? { transform: "rotate(14deg) translateY(8px)", opacity: .75, animation: "rino-faint .8s ease" } : undefined}>
         <Hero accent={char?.accent} mood={mood} size={92} src={assetUrl(char?.img)}
           lottieSet={char && char.id && LOTTIE.chars[char.id] ? {
             idle: assetUrl(LOTTIE.chars[char.id].idle),
             happy: assetUrl(LOTTIE.chars[char.id].happy),
             sad: assetUrl(LOTTIE.chars[char.id].sad),
           } : null} />
+        </div>
         <div style={{ flex: 1 }}>
-          <div style={{ minHeight: 26, textAlign: "right" }}>
+          <div style={{ minHeight: 26, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontWeight: 900, fontSize: 16, color: C.danger }}>{pinch ? t("pinchLabel") : ""}</span>
             {combo >= 2 && <span key={combo} style={{ display: "inline-block", fontWeight: 900, fontSize: 18, color: C.gold, animation: "rino-pop .35s ease" }}>{t("comboCount", combo)}</span>}
           </div>
           <HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} />
@@ -5405,6 +5445,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
 
       {dead ? (
         <div style={{ ...clay(C.bg1), padding: 18, textAlign: "center" }}>
+          <p style={{ color: C.peach, fontWeight: 900, margin: "0 0 10px" }}>{meta.teacher}：{t("loseCheer")}{bossHP < BOSS_HP && t("loseKeep")}</p>
+          {problem && <p style={{ color: C.mint, fontWeight: 800, margin: "0 0 10px" }}>{t("loseAnswer", problem.a)}</p>}
           <p style={{ fontWeight: 800, marginBottom: 12 }}>{t("deadMsg")}<br />{t("deadMsg2")}</p>
           <Btn full bg={C.aqua} onClick={() => { setHp(PLAYER_HP); nextProblem(); }}>
             <RefreshCw size={18} style={{ verticalAlign: "-3px" }} /> {t("retry")}
@@ -5562,7 +5604,7 @@ function Victory({ char, level, coins, nickname, onHome }) {
   } : null;
   return (
     <div style={{ textAlign: "center", animation: "rino-pop .4s ease" }}>
-      <div style={{ position: "relative" }}>
+      <div style={{ display: "flex", justifyContent: "center" }}>
         <Hero accent={char?.accent} mood="happy" size={170} src={assetUrl(char?.img)} lottieSet={heroLottieSet} />
       </div>
       <h2 style={{ fontSize: 26, fontWeight: 900, color: C.gold, textShadow: `0 0 20px ${C.gold}` }}>{t("sealBroken")}</h2>
