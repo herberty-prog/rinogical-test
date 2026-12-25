@@ -36,6 +36,16 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const [bossHP, setBossHP] = useState(BOSS_HP);
   const [hp, setHp] = useState(PLAYER_HP);
   const [combo, setCombo] = useState(0); // 連続正解の数
+  // MPと魔法（ルールは 73_battle_rules.jsx）
+  const [spellLv] = useState(() => topLevel(player.subjects)); // バトル開始時のレベル。途中で上がった分は次のバトルから
+  const [mp, setMp] = useState(0);
+  const [used, setUsed] = useState({});          // 魔法ごとの使った回数
+  const [shield, setShield] = useState(false);
+  const [crit, setCrit] = useState(false);
+  const [helped, setHelped] = useState(false);   // この問題でヒントかふたつ消すを使ったか
+  const [erased, setErased] = useState([]);      // この問題で消した選択肢
+  const [hintText, setHintText] = useState("");
+  const [guarded, setGuarded] = useState(false); // この問題で盾がまもったか
   const [problem, setProblem] = useState(null);
   const [choices, setChoices] = useState([]);
   const [mood, setMood] = useState("idle");
@@ -53,6 +63,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
 
   async function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
+    setHelped(false); setErased([]); setHintText(""); setGuarded(false);
     const lv = prog.level;
     const rkey = subjectKey + "/" + (U || KU ? unitKey : "");
     const recent = RECENT_PROBLEMS[rkey] || (RECENT_PROBLEMS[rkey] = []);
@@ -116,7 +127,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       setMood("happy");
       setBossHit(true); setTimeout(() => setBossHit(false), 500);
       const nc = combo + 1; setCombo(nc);
-      const nb = Math.max(0, bossHP - hitDamage(nc)); setBossHP(nb);
+      const nb = Math.max(0, bossHP - hitDamage(nc, crit)); setBossHP(nb);
+      setCrit(false);
+      setMp(m => Math.min(MP_MAX, m + 1));
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
         const xp = cur.xp + 1;
@@ -125,14 +138,27 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         const nextCur = xp >= need ? { level: cur.level + 1, xp: 0 } : { level: cur.level, xp };
         return { ...pl, coins, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
       });
-      if (nb <= 0) { winTimer.current = setTimeout(onWin, 1500); } // とどめの演出が終わってから
+      if (nb <= 0) { winTimer.current = setTimeout(() => onWin(spellLv), 1500); } // とどめの演出が終わってから
     } else {
       setMood("sad");
-      setCombo(0);
-      setHp(h => Math.max(0, h - TAKE_DMG));
+      if (shield) { setShield(false); setGuarded(true); } // 盾：ダメージ0、コンボも切れない
+      else { setCombo(0); setHp(h => Math.max(0, h - TAKE_DMG)); }
       convo.current = [];
-      if (hp > TAKE_DMG) fetchExplain(); // 負けたときは解説パネルを出さないので呼ばない
+      if (shield || hp > TAKE_DMG) fetchExplain(); // 負けたときは解説パネルを出さないので呼ばない
     }
+  }
+
+  function castSpell(s) {
+    if (phase !== "answer" || !canCast(s, { level: spellLv, mp, used, helped, mode, shield, crit })) return;
+    setMp(m => m - s.mp);
+    setUsed(u => ({ ...u, [s.id]: (u[s.id] || 0) + 1 }));
+    if (s.id === "shield") { setShield(true); return; }
+    if (s.id === "crit") { setCrit(true); return; }
+    setHelped(true);
+    if (mode === "choice") setErased(pickWrong(choices, problem, s.id === "erase2" ? 2 : 1));
+    else if (mode === "arrange") setHintText(t("hintTile", firstTile(problem)));
+    else if (problem.type === "number") setMode("choice"); // 数字の入力は4択に変わるだけ（不正解は消さない）
+    else setHintText(t("hintLetter", String(problem.a)[0]));
   }
 
   function submitInput() {
@@ -167,7 +193,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   }
 
   const dead = hp <= 0;
-  const pinch = isPinch(hp), chance = isChance(bossHP, combo), defeated = bossHP <= 0;
+  const pinch = isPinch(hp, shield), chance = isChance(bossHP, combo, crit), defeated = bossHP <= 0;
 
   return (
     <div style={{ animation: "rino-pop .35s ease" }}>
@@ -193,13 +219,22 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ minHeight: 26, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontWeight: 900, fontSize: 16, color: C.danger }}>{pinch ? t("pinchLabel") : ""}</span>
+            <span style={{ fontWeight: 900, fontSize: 16, color: guarded ? C.aqua : C.danger }}>{guarded ? t("shieldSaved") : pinch ? t("pinchLabel") : ""}</span>
             {combo >= 2 && <span key={combo} style={{ display: "inline-block", fontWeight: 900, fontSize: 18, color: C.gold, animation: "rino-pop .35s ease" }}>{t("comboCount", combo)}</span>}
           </div>
           <HPBar label={t("hpOf", nickname)} value={hp} max={PLAYER_HP} color={C.mint} />
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: 13, fontWeight: 700, color: C.inkDim }}>
+            {t("mpLabel")}
+            {Array.from({ length: MP_MAX }, (_, i) => (
+              <span key={i} style={{ width: 14, height: 14, borderRadius: "50%", background: i < mp ? C.aqua : "rgba(0,0,0,.4)", boxShadow: i < mp ? `0 0 8px ${C.aqua}` : "inset 1px 1px 3px rgba(0,0,0,.6)", transition: "background .3s ease" }} />
+            ))}
+          </div>
         </div>
       </div>
 
+      {!dead && !defeated && (
+        <SpellBar state={{ level: spellLv, mp, used, helped, mode, shield, crit }} ready={phase === "answer"} onCast={castSpell} />
+      )}
       {dead ? (
         <div style={{ ...clay(C.bg1), padding: 18, textAlign: "center" }}>
           <p style={{ color: C.peach, fontWeight: 900, margin: "0 0 10px" }}>{meta.teacher}：{t("loseCheer")}{bossHP < BOSS_HP && t("loseKeep")}</p>
@@ -224,6 +259,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div style={{ textAlign: "center", fontSize: problem.text ? 18 : problem.type === "number" ? 28 : 22, fontWeight: 900, margin: "10px 0 18px", letterSpacing: problem.type === "number" && !problem.text ? 1 : 0, lineHeight: problem.text ? 1.6 : undefined }}>
             {mode === "arrange" ? t("arrangeHint") : <><MarkedText text={problem.q} mark={problem.mark} />{(problem.type === "number" && problem.kind !== "応用" && !problem.text) ? " =" : ""}</>}
           </div>
+          {hintText && phase === "answer" && <div style={{ textAlign: "center", color: C.gold, fontWeight: 900, marginBottom: 10 }}>{hintText}</div>}
           {mode === "arrange" ? (
             <div>
               <div style={{ ...clay(C.bg2, false), minHeight: 52, padding: "10px 12px", marginBottom: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "center" }}>
@@ -279,11 +315,12 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               {choices.map((c, i) => {
                 const isCorrect = sameAns(c, problem), isPicked = c === picked;
-                let bg = C.lav;
+                const gone = erased.includes(c);
+                let bg = gone ? "#5b5080" : C.lav;
                 if (phase === "result") { if (isCorrect) bg = C.mint; else if (isPicked) bg = C.danger; else bg = "#5b5080"; }
                 return (
-                  <button key={i} className="rino-btn" disabled={phase === "result"} onClick={() => answer(c)}
-                    style={{ ...clay(bg), border: "none", padding: "16px 0", fontSize: 22, fontWeight: 900, color: C.bg0, cursor: phase === "result" ? "default" : "pointer" }}>
+                  <button key={i} className="rino-btn" disabled={phase === "result" || gone} onClick={() => answer(c)}
+                    style={{ ...clay(bg), border: "none", padding: "16px 0", fontSize: 22, fontWeight: 900, color: C.bg0, opacity: gone ? .3 : 1, textDecoration: gone ? "line-through" : "none", cursor: phase === "result" ? "default" : "pointer" }}>
                     {c}
                   </button>
                 );
@@ -312,6 +349,28 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       <div style={{ textAlign: "center", marginTop: 12 }}>
         <button className="rino-btn" onClick={onHome} style={{ background: "none", border: "none", color: C.inkDim, fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>{t("backToTrials")}</button>
       </div>
+    </div>
+  );
+}
+
+/* 魔法のボタン4つ。使えないものは暗く、まだ覚えていないものは鍵つきで出す */
+function SpellBar({ state, ready, onCast }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginBottom: 10 }}>
+      {SPELLS.map(s => {
+        const locked = state.level < s.lv;
+        const active = (s.id === "shield" || s.id === "crit") && state[s.id];
+        const ok = ready && canCast(s, state);
+        return (
+          <button key={s.id} className="rino-btn" disabled={!ok} onClick={() => onCast(s)}
+            style={{ border: "none", borderRadius: 16, padding: "6px 0", textAlign: "center", lineHeight: 1.35, fontWeight: 800, fontSize: 11,
+              background: active ? C.gold : ok ? C.aqua : C.bg2, color: active || ok ? C.bg0 : C.inkDim, opacity: locked ? .5 : 1,
+              cursor: ok ? "pointer" : "default", boxShadow: active ? `0 0 14px ${C.gold}` : "3px 4px 9px rgba(0,0,0,.35)" }}>
+            {s.icon} <span style={{ fontSize: 10 }}>{active ? t("spellActive") : locked ? t("spellLocked", s.lv) : t("spellCost", s.mp, s.uses - (state.used[s.id] || 0))}</span><br />
+            {t("spellNames")[s.id]}
+          </button>
+        );
+      })}
     </div>
   );
 }

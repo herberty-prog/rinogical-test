@@ -1,5 +1,5 @@
 /* ---------- 勝利 ---------- */
-function Victory({ char, level, coins, nickname, onHome }) {
+function Victory({ char, level, coins, nickname, learned = [], onHome }) {
   // 勝利画面のキャラだけ Lottie を試す（無ければ従来の画像/SVGに自動で戻る）
   const heroLottie = char && char.id ? LOTTIE.chars[char.id] : null;
   const heroLottieSet = heroLottie ? {
@@ -19,6 +19,12 @@ function Victory({ char, level, coins, nickname, onHome }) {
           <span><Heart size={18} color={C.danger} style={{ verticalAlign: "-3px" }} /> {t("clear")}</span>
         </div>
       </div>
+      {learned.length > 0 && (
+        <div style={{ ...clay(C.bg1), padding: 16, marginBottom: 18, animation: "rino-pop .5s ease" }}>
+          {learned.map(s => <p key={s.id} style={{ color: C.gold, fontWeight: 900, margin: "0 0 6px" }}>{s.icon} {t("newSpell", t("spellNames")[s.id])}</p>)}
+          <p style={{ color: C.inkDim, fontSize: 13, margin: 0 }}>{t("newSpellSub")}</p>
+        </div>
+      )}
       <Btn full bg={C.aqua} onClick={onHome}>{t("backToTrialsBtn")}</Btn>
     </div>
   );

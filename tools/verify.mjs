@@ -12,6 +12,8 @@
            方程式は、答えを代入すると左辺＝右辺になる
    ・データ表：同じ問題が2回入っていない
    ・バトルのルール：コンボのダメージ／全問正解なら5問で勝てる／ピンチとチャンスの条件
+   ・魔法：ヒントとふたつ消すが正解を消さない／ならべかえのヒントの札が正しい／
+           会心は2倍／MP・レベル・回数などの使える条件
 
    使い方：
      node tools/verify.mjs     … チェックして結果を表示（1つでも問題があれば終了コード1）
@@ -160,9 +162,27 @@ function checkMath(unit, p) {
 
 const textWidth = (x) => [...String(x)].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x2000 ? 0.6 : 1), 0);
 
+/* 魔法（先生のヒント・ふたつ消す）が、その問題で正しくはたらくか */
+function checkSpells(p, where, fails) {
+  const sameAns = get("sameAns"), ui = p.ui || "choice";
+  if (ui === "choice" || p.type === "number") { // 数字の入力は、ヒントで4択に変わる
+    const c = p.choices || get("makeChoices")(p.a);
+    if (c.length !== 4 || c.filter(x => sameAns(x, p)).length !== 1) fails.push(`${where} 魔法で使う4択に、正解がちょうど1つ入っていない`);
+    for (const n of [1, 2]) {
+      const gone = get("pickWrong")(c, p, n);
+      if (gone.length !== n || new Set(gone).size !== n) fails.push(`${where} 魔法で消す選択肢が${n}つでない`);
+      if (gone.some(x => sameAns(x, p))) fails.push(`${where} 魔法が正解を消した`);
+    }
+  } else if (ui === "arrange") {
+    const w = get("firstTile")(p);
+    if (!w || !p.tiles.includes(w) || !(p.a === w || p.a.startsWith(w + " "))) fails.push(`${where} ヒントで出す最初の札がおかしい「${w}」`);
+  }
+}
+
 /* ---- 1問ぶんのチェック ---- */
 function checkProblem(p, where, fails, opt = {}) {
   if (!p || p.a === undefined || p.a === null || p.a === "") { fails.push(`${where} 答え(a)が空`); return; }
+  checkSpells(p, where, fails);
   const ui = p.ui || "choice";
   if (ui === "choice") {
     const c = p.choices || [];
@@ -329,6 +349,18 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
   const pinch = get("isPinch"), chance = get("isChance");
   for (const [h, w] of [[100, false], [40, false], [20, true], [0, false]]) if (pinch(h) !== w) fails.push(`HP${h}のピンチ判定が ${pinch(h)}`);
   for (const [b, c, w] of [[25, 0, true], [30, 0, false], [30, 1, true], [35, 1, false], [35, 2, true], [0, 3, false]]) if (chance(b, c) !== w) fails.push(`ボスHP${b}・${c}コンボのチャンス判定が ${chance(b, c)}`);
+  // MPと魔法：会心は2倍、盾の間はピンチにしない、使える条件
+  if (dmg(1, true) !== 50 || dmg(3, true) !== 70) fails.push("会心の一撃のダメージが2倍でない");
+  if (pinch(20, true)) fails.push("盾があるのにピンチになる");
+  if (!chance(70, 2, true) || chance(71, 2, true)) fails.push("会心込みのチャンス判定がおかしい");
+  if (get("topLevel")({ math: { level: 2 }, rika: { level: 7 } }) !== 7) fails.push("いちばん高いレベルの計算がおかしい");
+  if (get("newSpells")(4, 5).map(s => s.id).join() !== "shield") fails.push("新しく覚えた魔法の判定がおかしい");
+  const SP = Object.fromEntries(get("SPELLS").map(s => [s.id, s])), cast = get("canCast");
+  const base = { level: 10, mp: 3, used: {}, helped: false, mode: "choice", shield: false, crit: false };
+  for (const [id, st, w] of [["hint", {}, true], ["hint", { mp: 0 }, false], ["hint", { used: { hint: 2 } }, false], ["hint", { helped: true }, false],
+    ["hint", { mode: "input" }, true], ["erase2", {}, true], ["erase2", { mode: "input" }, false], ["erase2", { helped: true }, false], ["erase2", { level: 2 }, false],
+    ["shield", {}, true], ["shield", { mp: 1 }, false], ["shield", { shield: true }, false], ["crit", {}, true], ["crit", { level: 9 }, false], ["crit", { mp: 2 }, false]])
+    if (cast(SP[id], { ...base, ...st }) !== w) fails.push(`魔法 ${id} を使えるかの判定がおかしい ${JSON.stringify(st)}`);
 }
 const uniq = [...new Set(fails)];
 console.log("りのじかる 問題チェック\n" + report.map(r => "  " + r).join("\n"));
