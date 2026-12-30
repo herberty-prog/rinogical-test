@@ -15,8 +15,8 @@ function Loading({ tip }) {
 
 /* ---------- キャラ選択 ---------- */
 const CHARACTERS = [
-  { id: "myao", name: "ミャオ", accent: C.lav, desc: "ねこ耳の見習い魔導士", img: "chars/myao.png" },
-  { id: "ruu", name: "ルゥ", accent: C.mint, desc: "しっぽが自慢の魔法使い", img: "chars/ruu.png" },
+  { id: "myao", name: "ミャオ", accent: C.lav, desc: "ねこ耳の見習い魔導士", img: "chars/myao.webp" },
+  { id: "ruu", name: "ルゥ", accent: C.mint, desc: "しっぽが自慢の魔法使い", img: "chars/ruu.webp" },
 ];
 
 function CharacterSelect({ onPick }) {

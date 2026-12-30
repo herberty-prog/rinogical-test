@@ -303,7 +303,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         </div>
         <div className="bt-body">
           {phase === "loading" || !problem ? (
-            <div className="bt-board"><span style={{ fontSize: 16 }}>{t("callingProblem")}</span></div>
+            <>
+              <div className="bt-board"><span style={{ fontSize: 16 }}>{t("callingProblem")}</span></div>
+              {/* 問題が出たときに画面が上下に動かないよう、先に場所をとっておく */}
+              <div className="bt-grid" aria-hidden="true">{[0, 1, 2, 3].map(i => <div key={i} className="bt-ans off" />)}</div>
+            </>
           ) : (
             <>
               <div className={"bt-board" + (problem.fig || qLen > 48 ? " tall" : mode === "input" ? " low" : "")}>

@@ -10,14 +10,14 @@ const ASSETS = {
     darknumber: "bosses/darknumber.png", // ダーク・ナンバー（正負の数のボス）
   },
   backgrounds: {
-    adventure: "bg/adventure.png", // 全画面の背景（無ければ今までのグラデーション）
+    adventure: "bg/adventure.webp", // 全画面の背景（無ければ今までのグラデーション）
   },
   teachers: {
-    magi: "teachers/magi.png", // マギ（数学）
-    rumi: "teachers/rumi.png", // ルミ（英語）
-    sora: "teachers/sora.png", // ソラ（国語）
-    mils: "teachers/mils.png", // ミルス（理科）
-    kros: "teachers/kros.png", // クロス（社会）
+    magi: "teachers/magi.webp", // マギ（数学）
+    rumi: "teachers/rumi.webp", // ルミ（英語）
+    sora: "teachers/sora.webp", // ソラ（国語）
+    mils: "teachers/mils.webp", // ミルス（理科）
+    kros: "teachers/kros.webp", // クロス（社会）
   },
 };
 

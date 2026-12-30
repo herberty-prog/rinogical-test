@@ -1,6 +1,7 @@
 /* ---------- 科目をえらぶ（Phase2 ホーム）---------- */
 function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
+  useEffect(() => { preloadBattle(); }, []); // バトルの画像を先に読み込む
   const emojis = ["➗", "🔤", "✍️", "🔬", "🌏"];
   const teacherIds = ["magi", "rumi", "sora", "mils", "kros"];
   const open = [true, true, true, true, true]; // 数学・英語・国語・理科・社会を開放
