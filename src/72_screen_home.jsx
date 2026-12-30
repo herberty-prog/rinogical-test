@@ -45,6 +45,7 @@ function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRik
 /* ---------- ホーム（試練の間）---------- */
 function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
   const [devOpen, setDevOpen] = useState(false);
+  useEffect(() => { preloadBattle(); }, []); // バトルの画像を先に読み込む
   // 部屋の並びは SUBJECT_ROOMS（39_kokugo_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
   const rooms = t(R.roomsKey).map((r, i) => ({ ...r, open: i < R.keys.length }));

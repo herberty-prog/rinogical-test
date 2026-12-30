@@ -1,0 +1,225 @@
+/* バトル画面の部品（2026-12-30 の新しい見た目）。画像は assets/ui/ の .webp。
+   ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
+   ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
+/* コマ送りの動き。idle は行って戻る（ピンポン）、attack は1回だけ再生して idle に戻る。
+   seq は「コマ番号の並び」、ms は1コマの長さ */
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const BOSS_SPRITES = {
+  darknumber: {
+    cols: 6, // box＝[左, 下, 幅]（ふだんの体の大きさに対する％）と縦横比
+    idle: { src: "darknumber_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [-1.05, -1.21, 102.11, "582/506"] },
+    attack: { src: "darknumber_attack", rows: 4, seq: range(0, 23), ms: (i) => (i < 4 ? 40 : i < 12 ? 36 : i < 16 ? 85 : 42), box: [-18.6, -1.21, 138.95, "792/620"] },
+    hurt: { src: "darknumber_hurt", rows: 3, seq: range(0, 17), ms: (i) => (i < 5 ? 34 : i < 10 ? 100 : 48), box: [-12.63, -1.21, 127.02, "724/516"] },
+  },
+};
+const HERO_SPRITES = {
+  myao: {
+    cols: 6,
+    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84 },
+    attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48) },
+  },
+};
+function Sprite({ set, act, delay = 0, hurt }) {
+  const box = useRef(null), idleAt = useRef(0);
+  useEffect(() => {
+    let cur = "idle", i = idleAt.current, last = performance.now(), raf;
+    const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
+    let done = act === "idle";
+    const draw = () => {
+      const a = set[cur], f = a.seq[i], st = box.current && box.current.style;
+      if (!st) return;
+      st.backgroundImage = `url(${UI(a.src)})`;
+      st.backgroundSize = `${set.cols * 100}% ${a.rows * 100}%`;
+      st.backgroundPosition = `${(f % set.cols) / (set.cols - 1) * 100}% ${Math.floor(f / set.cols) / (a.rows - 1) * 100}%`;
+      if (a.box) { st.position = "absolute"; st.left = a.box[0] + "%"; st.bottom = a.box[1] + "%"; st.width = a.box[2] + "%"; st.aspectRatio = a.box[3]; }
+    };
+    const tick = (now) => {
+      let moved = false;
+      if (!done && now >= from) { done = true; cur = act; i = 0; last = now; moved = true; }
+      while (now - last >= set[cur].ms(i)) {
+        last += set[cur].ms(i); i++; moved = true;
+        if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
+        if (i >= set[cur].seq.length) { i = 0; cur = "idle"; }
+      }
+      if (cur === "idle") idleAt.current = i;
+      if (moved) draw();
+      raf = requestAnimationFrame(tick);
+    };
+    draw(); raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [act]);
+  return (
+    <>
+      <div ref={box} className="bt-sprite" style={{ animation: hurt ? "rino-sad .6s ease .4s" : undefined }} />
+      {/* 使う前に読み込んでおく（初回にちらつかないように） */}
+      {["attack", "hurt"].filter(k => set[k]).map(k => <div key={k} aria-hidden="true" style={{ position: "absolute", width: 1, height: 1, opacity: .01, backgroundImage: `url(${UI(set[k].src)})` }} />)}
+    </>
+  );
+}
+
+const UI = (n) => assetUrl("ui/" + n + ".webp");
+function Gauge({ pct, color, delay = "0s" }) {
+  return <div style={{ width: `${Math.max(0, pct) * 100}%`, height: "100%", borderRadius: 99, background: `linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 45%, rgba(0,0,0,.22)), ${color}`, transition: `width .5s ease ${delay}` }} />;
+}
+
+/* 魔法カード。1回押すと効果の説明が出て、「つかう」で発動する */
+function SpellCards({ state, ready, onCast }) {
+  const [sel, setSel] = useState(null);
+  const s0 = SPELLS.find(s => s.id === sel);
+  const info = (s) => {
+    const left = s.uses - (state.used[s.id] || 0), locked = state.level < s.lv, ok = ready && canCast(s, state);
+    const why = locked ? t("btLearnAt", s.lv) : left < 1 ? t("btUsed") : state.mp < s.mp ? t("btNeedMp", s.mp - state.mp) : ok ? "" : t("btCantNow");
+    return { left, locked, ok, why };
+  };
+  return (
+    <>
+      {s0 && (() => { const n = info(s0); return (
+        <div className="bt-pop">
+          <div style={{ flex: 1 }}><b>{t("spellNames")[s0.id]}</b><div>{t("spellDo")[s0.id]}</div><small>{n.why || t("btCost", s0.mp, n.left)}</small></div>
+          {n.ok ? <button className="rino-btn bt-gold" style={{ width: 104, height: 48, fontSize: 17 }} onClick={() => { onCast(s0); setSel(null); }}>{t("btUse")}</button>
+            : <button className="rino-btn bt-ans" style={{ width: 92, height: 42, fontSize: 15 }} onClick={() => setSel(null)}>{t("btClose")}</button>}
+        </div>); })()}
+      <div className="bt-cards">
+        {SPELLS.map(s => { const n = info(s), on = (s.id === "shield" || s.id === "crit") && state[s.id]; return (
+          <button key={s.id} className={"rino-btn bt-card" + (n.locked ? " locked" : on || n.ok ? "" : " dim") + (sel === s.id ? " sel" : "")} onClick={() => setSel(sel === s.id ? null : s.id)}>
+            {!n.locked && <img src={UI("spell_" + s.id)} alt="" />}
+            <span className="nm">{t("spellNames")[s.id]}</span>
+            <span className="mp">{n.locked ? `Lv.${s.lv}` : on ? t("btActive") : `MP ${s.mp}`}</span>
+          </button>); })}
+      </div>
+    </>
+  );
+}
+
+/* 先生の解説 */
+function ExplainPanel({ problem, isNum, picked, explain, explaining, teacher, onWhy, onEasier, onNext }) {
+  return (
+    <>
+      <div className="bt-paper">
+        <div className="bt-paper-q" style={{ textAlign: "center", fontSize: isNum ? 26 : 17 }}>{problem.q}{isNum ? " = " : <br />}<em>{problem.a}</em></div>
+        <div className="bt-paper-sub" style={{ textAlign: "center", margin: "2px 0 8px" }}>{t("btPicked", String(picked))}</div>
+        <div className="bt-explain">{explaining && !explain ? teacher + t("thinking") : String(explain).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")}</div>
+      </div>
+      <div className="bt-grid" style={{ marginTop: 8 }}>
+        <button className="rino-btn bt-ans" style={{ height: 52, fontSize: 16 }} onClick={onWhy}>{t("why")}</button>
+        <button className="rino-btn bt-ans" style={{ height: 52, fontSize: 16 }} onClick={onEasier}>{t("easier")}</button>
+      </div>
+      <div style={{ height: 66 }} />
+      <div className="bt-fixed"><button className="rino-btn bt-gold" style={{ width: "100%" }} onClick={onNext}>{t("btNext")}</button></div>
+    </>
+  );
+}
+
+function BattleCss() {
+  return <style>{`
+  .bt-root{--top:env(safe-area-inset-top, 0px);--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
+  .bt-root button{font-family:inherit;border:none;cursor:pointer;color:#4d3322;font-weight:900}
+  .bt-stage{position:relative;flex:1 0 auto;overflow:hidden}
+  .bt-bg{position:absolute;left:50%;bottom:-352px;width:124%;min-width:492px;transform:translateX(-50%)}
+  .bt-bg img{width:100%;display:block}
+  .bt-bg i{position:absolute;width:150px;height:150px;margin:-75px;border-radius:50%;background:radial-gradient(rgba(255,180,80,.42),rgba(255,150,50,0) 66%);mix-blend-mode:screen;animation:bt-flicker 2.3s ease-in-out infinite}
+  .bt-top{position:absolute;left:14px;right:14px;top:calc(var(--top) + 4px);display:flex;justify-content:space-between;z-index:3}
+  .bt-back,.bt-coin{background:url(${UI("plate")}) center/100% 100%;height:36px;padding:0 15px;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#f4e6c8!important;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+  .bt-boss-plate{position:absolute;left:50%;top:calc(var(--top) + 26px);width:100%;max-width:430px;aspect-ratio:1211/361;transform:translateX(-50%);background:url(${UI("boss_plate")}) center/100% 100%;z-index:2}
+  .bt-boss-name{position:absolute;left:24%;right:24%;top:16%;height:29%;display:flex;align-items:center;justify-content:center;white-space:nowrap;letter-spacing:.5px;text-shadow:0 2px 3px rgba(0,0,0,.8)}
+  .bt-boss-hp{position:absolute;left:17%;right:17%;top:59.5%;display:flex;justify-content:space-between;font-size:12px;color:#2a211a;text-shadow:0 1px 0 rgba(255,255,255,.18)}
+  .bt-boss-hp span{background:rgba(30,24,20,.72);color:#f4e6c8;padding:0 6px;border-radius:4px;line-height:16px;text-shadow:none}
+  .bt-boss-bar{position:absolute;left:17%;right:17%;top:79%;height:9%}
+  .bt-boss{position:absolute;right:2px;bottom:54px;width:232px;aspect-ratio:570/494;z-index:1;transform-origin:70% 100%}
+  .bt-boss.small{width:112px;bottom:14px;right:34px}.bt-boss.mid{width:150px;bottom:44px;right:24px}
+  .bt-boss-in{position:absolute;inset:0;transform-origin:55% 100%}
+  .bt-aura{position:absolute;inset:-14% -10%;border-radius:50%;background:radial-gradient(rgba(255,205,90,.6),rgba(255,190,60,0) 68%);animation:bt-flicker 1.6s ease-in-out infinite}
+  .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
+  .bt-hero.small{width:74px;bottom:14px;left:156px}.bt-hero.dead img{transform:rotate(-14deg);opacity:.8}
+  .bt-hero.dead{bottom:60px}
+  .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}.bt-hero.sp.small{left:142px;bottom:12px;width:116px}.bt-hero.sp.dead{bottom:58px}
+  .bt-hero.sp .bt-shadow{left:18%;right:42%;bottom:-2%;height:12%}.bt-hero.sp .bt-bubble{inset:-9% 26% -9% -2%}
+  .bt-sprite{width:100%;aspect-ratio:616/478;position:relative;background-repeat:no-repeat;transform-origin:40% 100%}.bt-hero.dead .bt-sprite{transform:rotate(-14deg);opacity:.8}
+  .bt-hero img{width:100%;display:block;position:relative;transform-origin:50% 100%}
+  .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
+  .bt-token{position:absolute;font-size:26px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}
+  .bt-token.t0{right:78%;top:28px}.bt-token.t1{right:98%;top:4px;font-size:21px}
+  .bt-combo{position:absolute;left:118px;top:calc(var(--top) + 150px);z-index:3;background:#d9c8ee;color:#4a2f78;padding:3px 20px 4px 14px;font-size:14px;transform:rotate(-5deg);clip-path:polygon(0 8%,100% 0,94% 50%,100% 100%,0 94%,4% 50%);animation:rino-pop .35s ease}
+  .bt-combo b{font-size:28px;line-height:1;margin-right:3px}
+  .bt-flag{position:absolute;z-index:4;padding:4px 14px;border-radius:7px;font-size:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.5)}
+  .bt-flag.gold{background:#e9b949;color:#3a2408}.bt-flag.red{background:#c92a35;color:#fff}.bt-flag.aqua{background:#8fd3d6;color:#17343a}
+  .bt-pinch{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 34px 9px #e0232f;animation:rino-pinch2 1.8s ease-in-out infinite}
+  .bt-dmg{position:absolute;right:62px;bottom:190px;z-index:4;font-size:60px;line-height:1;color:#fff;-webkit-text-stroke:8px #b51f2d;paint-order:stroke fill;transform:rotate(-7deg);animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .58s both}
+  .bt-ok{position:absolute;left:0;right:0;bottom:12px;padding-left:142px;text-align:center;z-index:4;font-size:34px;line-height:1.1;color:#b9f3d3;-webkit-text-stroke:7px #1f4a38;paint-order:stroke fill;animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .75s both}
+  .bt-me{position:absolute;left:12px;bottom:12px;width:150px;height:66px;padding:8px 13px 0;box-sizing:border-box;background:url(${UI("plate")}) center/100% 100%;z-index:3;text-shadow:0 1px 2px rgba(0,0,0,.8);font-size:12px}
+  .bt-me{transition:bottom .25s ease}.bt-me.up{bottom:46px}
+  .bt-me.small{height:46px;width:134px;padding-top:7px}
+  .bt-row{display:flex;justify-content:space-between;white-space:nowrap}
+  .bt-me-bar{height:10px;border-radius:99px;background:#24150d;box-shadow:inset 0 2px 3px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.18);overflow:hidden;margin-top:2px}
+  .bt-mp{display:flex;align-items:center;gap:5px;margin-top:3px}
+  .bt-mp i{width:14px;height:14px;border-radius:50%;background:#24150d;box-shadow:inset 0 1px 3px #000,0 1px 0 rgba(255,255,255,.2)}
+  .bt-mp i.on{background:radial-gradient(circle at 35% 30%,#fff0b0,#f0a020 45%,#a85a08);box-shadow:0 0 6px rgba(255,180,60,.7)}
+  .bt-desk{position:relative;z-index:5;flex:0 0 auto}
+  .bt-shelf{position:relative;height:84px;margin-top:-2px;background:url(${UI("desk_shelf")}) center/100% 100%;display:flex;justify-content:center;align-items:flex-end}
+  .bt-body{background:url(${UI("desk_body")}) center/100% 100%;padding:7px 20px calc(var(--bot) + 14px);min-height:240px;box-sizing:border-box}
+  .bt-cards{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:5px;max-width:420px;margin:0 auto}
+  .bt-card{flex:1;height:112px;background:url(${UI("card")}) center/100% 100%;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
+  .bt-card img{height:44px;max-width:60px;object-fit:contain;margin-bottom:auto;margin-top:2px}
+  .bt-card .nm{font-size:12px;line-height:1.25;white-space:nowrap;letter-spacing:-.6px}
+  .bt-card .mp{font-size:12px;line-height:1.3;color:#8a4a2c}
+  .bt-card.dim{filter:brightness(.62) saturate(.7) drop-shadow(0 4px 4px rgba(0,0,0,.5))}
+  .bt-card.locked{background-image:url(${UI("card_locked")})}
+  .bt-card.locked .nm{color:#d9c9a4;text-shadow:0 1px 2px #000}.bt-card.locked .mp{color:#d9c9a4;text-shadow:0 1px 2px #000}
+  .bt-card.sel{transform:translateY(-9px)}
+  .bt-pop{position:absolute;left:14px;right:14px;bottom:134px;z-index:7;border-style:solid;border-width:16px 18px;border-image:url(${UI("card")}) 78 78 78 78 fill stretch;color:#4d3322;display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.45;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6));animation:rino-pop .18s ease}
+  .bt-pop b{font-size:17px}.bt-pop small{color:#8a4a2c;font-size:13px}
+  .bt-board{background:url(${UI("board")}) center/100% 100%;min-height:100px;margin:0 -8px 8px;padding:14px 34px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#f4e6c8;font-weight:900;text-shadow:0 2px 3px rgba(0,0,0,.7)}
+  .bt-board.tall{background-image:url(${UI("board_tall")});padding:24px 34px 22px}.bt-board svg{width:auto!important;height:136px!important;max-width:100%}
+  .bt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+  .bt-ans{height:68px;background:url(${UI("button")}) center/100% 100%;padding:0 12px 2px;font-size:22px;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+  .bt-ans.ok{background-image:url(${UI("button_ok")});color:#173d2c}
+  .bt-ans.ng{background-image:url(${UI("button_ng")});color:#4a1016}
+  .bt-ans.off{filter:brightness(.5) saturate(.6)}
+  .bt-gold{height:62px;background:url(${UI("button_gold")}) center/100% 100%;font-size:20px;padding:0 0 2px;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  .bt-next{position:absolute;left:24px;right:24px;bottom:14px;height:72px;font-size:23px}
+  .rino-btn.bt-ans:active,.rino-btn.bt-gold:active{transform:translateY(3px) scale(.985);filter:brightness(.92)}
+  .bt-tile{height:46px;min-width:62px;padding:0 15px 1px;background:url(${UI("button")}) center/100% 100%;display:inline-flex;align-items:center;justify-content:center;font-size:18px;color:#4d3322}
+  .bt-tray{min-height:58px;border-radius:12px;background:rgba(20,10,5,.55);box-shadow:inset 0 3px 7px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.12);display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;padding:6px 8px;margin-bottom:8px}
+  .bt-tiles{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
+  .bt-note{font-size:13px;color:#e2cfa8}
+  .bt-input{flex:1;min-width:0;border:none;outline:none;border-radius:12px;background:rgba(20,10,5,.6);box-shadow:inset 0 3px 7px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.14);color:#f4e6c8;font:900 24px inherit;font-family:inherit;text-align:center}
+  .bt-input::placeholder{color:#b89f7a;font-size:17px}
+  .bt-teacher{position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:flex-end;gap:4px}
+  .bt-teacher img{width:112px;height:112px;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(0,0,0,.6))}
+  .bt-say{flex:1;margin-bottom:14px;background:#f1e2bf;color:#4d3322;border-radius:12px;padding:7px 14px 9px;font-size:17px;line-height:1.35;position:relative;box-shadow:inset 0 -3px 0 rgba(120,80,40,.25),0 4px 8px rgba(0,0,0,.45)}
+  .bt-say small{display:block;font-size:12px;color:#8a4a2c}
+  .bt-say:before{content:"";position:absolute;left:-9px;bottom:18px;border:6px solid transparent;border-right-color:#f1e2bf;border-left-width:0;border-right-width:10px}
+  .bt-paper{border-style:solid;border-width:22px 24px;border-image:url(${UI("card")}) 78 78 78 78 fill stretch;color:#4d3322;margin:0 -8px;font-size:15px}
+  .bt-paper-q{font-size:24px;font-weight:900;line-height:1.45}.bt-paper-q em{font-style:normal;color:#1f7a53;font-size:26px}
+  .bt-paper-sub{font-size:13px;color:#8a4a2c}
+  .bt-explain{min-height:128px;font-weight:700;line-height:1.7;white-space:pre-wrap;font-size:15px}
+  .bt-fixed{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:22px 20px calc(var(--bot) + 12px);background:linear-gradient(rgba(34,20,12,0),#22140c 42%)}
+  @keyframes bt-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes bt-cast{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(16px) rotate(8deg)}100%{transform:none}}
+  @keyframes bt-hit{0%,100%{filter:none;transform:none}8%,18%{filter:brightness(2.6);transform:translateX(10px) scale(1.08,.9)}45%{filter:none;transform:translateX(16px) scale(.94,1.05)}72%{transform:translateX(-6px) scale(1.03,.97)}}
+  .bt-shot{position:absolute;left:140px;bottom:176px;width:30px;height:30px;z-index:4;opacity:0;background:radial-gradient(#fff,#ffe58a 40%,rgba(255,200,60,0) 72%);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 0 8px #ffd56b);animation:bt-shot .2s ease-in .37s}
+  .bt-spark{position:absolute;left:45%;top:48%;width:11px;height:11px;border-radius:3px;opacity:0;z-index:5;animation:bt-spark .55s ease-out .57s}
+  .bt-bubble{position:absolute;inset:-12% -10%;border-radius:50%;z-index:3;background:radial-gradient(rgba(143,211,214,0) 55%,rgba(143,211,214,.45) 70%,rgba(200,245,245,.75) 71%,rgba(143,211,214,0) 73%);animation:bt-breathe 2s ease-in-out infinite}
+  .bt-stage.shake{animation:bt-shake .4s ease .42s}
+  .bt-bubble.pop{animation:bt-pop .5s ease .42s both}
+  @keyframes bt-pop{0%{transform:scale(1);opacity:1;filter:none}30%{transform:scale(1.18);opacity:1;filter:brightness(1.8)}100%{transform:scale(1.5);opacity:0}}
+  @keyframes bt-flashhit{0%,100%{filter:none}15%,45%{filter:brightness(2.4)}}
+  .bt-card{transition:transform .18s ease}
+  .bt-next{animation:bt-rise .35s cubic-bezier(.2,1.4,.4,1) .85s both}
+  @keyframes bt-flicker{0%,100%{opacity:.65;transform:scale(1)}22%{opacity:1;transform:scale(1.06)}47%{opacity:.55;transform:scale(.96)}71%{opacity:.9;transform:scale(1.03)}}
+  @keyframes bt-shot{0%{opacity:1;transform:translate(0,0) scale(.5) rotate(0)}100%{opacity:1;transform:translate(112px,8px) scale(1.5) rotate(300deg)}}
+  @keyframes bt-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(10px) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
+  @keyframes bt-lunge{0%{transform:none}30%{transform:translateX(-46px) scale(1.12)}100%{transform:none}}
+  @keyframes bt-shake{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+  @keyframes bt-rise{0%{transform:translateY(60px);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes bt-dmg{0%{transform:scale(.2);opacity:0}100%{opacity:1}}
+  @keyframes rino-pinch2{0%,100%{opacity:.6}50%{opacity:1}}
+  `}</style>;
+}
+
+/* 部屋をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように） */
+function preloadBattle() {
+  ["background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "plate",
+    ...[HERO_SPRITES.myao, BOSS_SPRITES.darknumber].flatMap(s => ["idle", "attack", "hurt"].filter(k => s[k]).map(k => s[k].src))]
+    .forEach(n => { new Image().src = UI(n); });
+}

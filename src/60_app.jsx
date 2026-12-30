@@ -102,7 +102,7 @@ export default function Rinogical() {
       borderRadius: 24 }}>
       <Keyframes />
       {/* 背景のルーン */}
-      {["✦", "✧", "⚝", "❉", "✺", "✦"].map((r, i) => (
+      {screen !== "battle" && ["✦", "✧", "⚝", "❉", "✺", "✦"].map((r, i) => (
         <span key={i} style={{ position: "absolute", color: C.aqua, fontSize: 16 + (i % 3) * 8,
           left: `${(i * 17 + 5) % 92}%`, top: `${(i * 23 + 8) % 88}%`, animation: `rino-rune ${4 + i}s ease-in-out infinite`, pointerEvents: "none" }}>{r}</span>
       ))}
