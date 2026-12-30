@@ -249,7 +249,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     <div className="bt-root">
       <BattleCss />
       {/* ---- 舞台 ---- */}
-      <div className={"bt-stage" + (strike ? " shake" : "")} style={{ minHeight: mid ? "calc(var(--top) + 322px)" : "calc(var(--top) + 412px)" }}>
+      <div className={"bt-stage" + (strike ? " shake" : "")} style={{ minHeight: mid ? "calc(var(--top) + 312px)" : "calc(var(--top) + 402px)" }}>
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /><i style={{ left: "93%", top: "50.5%", animationDelay: "-1.3s" }} /></div>
         <div className="bt-top">
           <button className="rino-btn bt-back" onClick={onHome}>{t("btBack")}</button>

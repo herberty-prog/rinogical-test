@@ -98,8 +98,9 @@ export default function Rinogical() {
     <div style={{ ...font, minHeight: "100vh", boxSizing: "border-box", color: C.ink, position: "relative", overflow: "hidden",
       background: bgStyle,
       // iPhoneのホーム画面アプリは時計・電波表示の下まで広がるので、その分（safe-area）を上下に足す
-      padding: "calc(env(safe-area-inset-top, 0px) + 26px) 18px calc(env(safe-area-inset-bottom, 0px) + 26px)",
-      borderRadius: 24 }}>
+      padding: "calc(env(safe-area-inset-top, 0px) + var(--bar, 0px) + 26px) 18px calc(env(safe-area-inset-bottom, 0px) + 26px)",
+      borderRadius: 0 }}>
+      <div id="rino-bar" />
       <Keyframes />
       {/* 背景のルーン */}
       {screen !== "battle" && ["✦", "✧", "⚝", "❉", "✺", "✦"].map((r, i) => (

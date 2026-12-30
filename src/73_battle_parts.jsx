@@ -119,8 +119,14 @@ function ExplainPanel({ problem, isNum, picked, explain, explaining, teacher, bu
 }
 
 function BattleCss() {
+  // 時計の部分の色を、バトルの間だけ石の部屋の色にする
+  useEffect(() => {
+    const r = document.documentElement.style;
+    r.setProperty("--bar-color", "#17130f");
+    return () => r.removeProperty("--bar-color");
+  }, []);
   return <style>{`
-  .bt-root{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",system-ui,sans-serif;--top:env(safe-area-inset-top, 0px);--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
+  .bt-root{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",system-ui,sans-serif;--top:calc(env(safe-area-inset-top, 0px) + var(--bar, 0px));--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
   .bt-root button{font-family:inherit;border:none;cursor:pointer;color:#4d3322;font-weight:900}
   .bt-stage{position:relative;flex:1 0 auto;overflow:hidden}
   .bt-bg{position:absolute;left:50%;bottom:-352px;width:124%;min-width:492px;transform:translateX(-50%)}

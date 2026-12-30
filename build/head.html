@@ -7,7 +7,8 @@
 
   <!-- PWA（iPhoneホーム画面インストール対応） -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <!-- black-translucent にすると、iOS 26以降は画面の上のほうに、ぼかしが重なる。default のままにする -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Rinogical" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1a1626" />
@@ -32,6 +33,13 @@
   <style>
     html, body { margin: 0; padding: 0; background: #1a1626; }
     #root { min-height: 100vh; }
+    /* ホーム画面から開いたときだけ出す、上のふちの帯。iPhoneはこの帯の色を時計の部分にも使う（帯がないと、ぼかしになる） */
+    :root { --bar: 0px; --bar-color: #1a1626; }
+    #rino-bar { display: none; }
+    @media (display-mode: standalone) {
+      :root { --bar: 12px; }
+      #rino-bar { display: block; position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: var(--bar-color); }
+    }
   </style>
 </head>
 <body>
