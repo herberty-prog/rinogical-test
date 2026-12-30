@@ -1,8 +1,9 @@
 /* バトル画面の部品（2026-12-30 の新しい見た目）。画像は assets/ui/ の .webp。
    ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
    ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
-/* コマ送りの動き。idle は行って戻る（ピンポン）、attack は1回だけ再生して idle に戻る。
-   seq は「コマ番号の並び」、ms は1コマの長さ */
+/* コマ送りの動き。idle は行って戻る（ピンポン）、attack と hurt は1回だけ再生して idle に戻る。
+   loop があるもの（win / lose）は、最後まで行ったら loop 番目から後ろをくり返す。
+   seq は「コマ番号の並び」、ms は1コマの長さ。cols は動きごとに変えてもよい */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const BOSS_SPRITES = {
   darknumber: {
@@ -14,9 +15,12 @@ const BOSS_SPRITES = {
 };
 const HERO_SPRITES = {
   myao: {
-    poster: "myao_poster", cols: 6,
-    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84 },
-    attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48) },
+    poster: "myao_poster", cols: 6, framed: true, // framed＝自分で横長の枠を持つ。box はその枠に対する％
+    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [0, 0, 100, "380/295"] },
+    attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48), box: [0, 0, 100, "380/295"] },
+    hurt: { src: "myao_hurt", rows: 4, seq: range(0, 18), ms: () => 44, box: [-2.75, -1.38, 71.84, "273/292"] },
+    lose: { src: "myao_lose", rows: 4, seq: [...range(0, 19), ...range(1, 18).reverse()], ms: () => 125, loop: 0, box: [-4.41, -0.09, 71.58, "272/274"] },
+    win: { src: "myao_win", cols: 8, rows: 7, seq: range(0, 54), ms: (i) => (i < 26 ? 62 : i < 33 ? 110 : 150), loop: 33, box: [-3.41, -1.38, 72.11, "274/384"] },
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
@@ -30,35 +34,38 @@ function loadSheet(name) {
   return s;
 }
 /* 1コマずつ canvas に描く（大きい画像を背景にして動かすより、iPhoneの負担が軽い） */
-function Sprite({ set, act, delay = 0, hurt }) {
+function Sprite({ set, act, delay = 0 }) {
   const box = useRef(null), poster = useRef(null), idleAt = useRef(0);
   useEffect(() => {
     let cur = "idle", i = idleAt.current, last = performance.now(), raf, shown = false;
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
+    const stay = set[act].loop != null; // win / lose は、読み終わるまで待ってから必ず入る
     let done = act === "idle";
+    if (stay && loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; }
     ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
     const draw = () => {
       const a = set[cur], cv = box.current, sh = loadSheet(a.src);
       if (!cv || !sh.ok) return;
-      const w = Math.floor(sh.im.naturalWidth / set.cols), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
+      const n = a.cols || set.cols;
+      const w = Math.floor(sh.im.naturalWidth / n), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (a.box && cv.dataset.cur !== cur) { cv.style.left = a.box[0] + "%"; cv.style.bottom = a.box[1] + "%"; cv.style.width = a.box[2] + "%"; cv.style.aspectRatio = a.box[3]; }
       cv.dataset.cur = cur;
       const g = cv.getContext("2d");
       g.clearRect(0, 0, w, h);
-      g.drawImage(sh.im, (f % set.cols) * w, Math.floor(f / set.cols) * h, w, h, 0, 0, w, h);
+      g.drawImage(sh.im, (f % n) * w, Math.floor(f / n) * h, w, h, 0, 0, w, h);
       if (!shown) { shown = true; if (poster.current) poster.current.style.display = "none"; }
     };
     const tick = (now) => {
       let moved = !shown;
       if (!done && now >= from) {
         if (loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; last = now; moved = true; }
-        else if (now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
+        else if (!stay && now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
       }
       while (now - last >= set[cur].ms(i)) {
         last += set[cur].ms(i); i++; moved = true;
         if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
-        if (i >= set[cur].seq.length) { i = 0; cur = "idle"; }
+        if (i >= set[cur].seq.length) { if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; } }
       }
       if (cur === "idle") idleAt.current = i;
       if (moved) draw();
@@ -67,11 +74,11 @@ function Sprite({ set, act, delay = 0, hurt }) {
     draw(); raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [act]);
-  const b = set.idle.box, at = b ? { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] } : undefined;
+  const b = set.idle.box, at = { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] };
   return (
-    <div className={b ? undefined : "bt-sprite"} style={{ animation: hurt ? "rino-sad .6s ease .4s" : undefined }}>
-      <img ref={poster} src={UI(set.poster)} alt="" style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-      <canvas ref={box} style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    <div style={set.framed ? { position: "relative", width: "100%", aspectRatio: "616/478" } : undefined}>
+      <img ref={poster} src={UI(set.poster)} alt="" style={at} />
+      <canvas ref={box} style={at} />
     </div>
   );
 }
@@ -165,7 +172,6 @@ function BattleCss() {
   .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
   .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
   .bt-hero.sp .bt-shadow{left:18%;right:42%;bottom:-2%;height:12%}.bt-hero.sp .bt-bubble{inset:-9% 26% -9% -2%}
-  .bt-sprite{width:100%;aspect-ratio:616/478;position:relative;background-repeat:no-repeat;transform-origin:40% 100%}
   .bt-hero img{width:100%;display:block;position:relative;transform-origin:50% 100%}
   .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
   .bt-token{position:absolute;font-size:26px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}

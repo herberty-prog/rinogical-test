@@ -210,6 +210,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const pinch = isPinch(hp, shield), chance = isChance(bossHP, combo, crit), defeated = bossHP <= 0;
   const sprite = char && HERO_SPRITES[char.id]; // 動きの素材があるキャラだけ、コマ送りで動かす
   const heroSrc = assetUrl(char?.img);
+  // 勝ち負けが近づいたら、その動きの画像を先に読んでおく
+  useEffect(() => {
+    if (sprite && sprite.win && bossHP <= BOSS_HP / 2) loadSheet(sprite.win.src);
+    if (sprite && sprite.lose && hp <= PLAYER_HP / 2) loadSheet(sprite.lose.src);
+  }, [bossHP, hp]);
   const isNum = problem && problem.type === "number" && !problem.text;
   const mid = !!(problem && (problem.fig || mode === "arrange")) && !(wrong && !strike) && !dead; // 図つき・ならべかえは縦に長いので、舞台を少し低くする
   const deadView = dead && !strike;
@@ -240,7 +245,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         <div className="bt-plank" />
         <div className="bt-body">
           <ExplainPanel problem={problem} isNum={isNum} picked={picked} explain={explain} explaining={explaining} teacher={meta.teacher}
-            buddy={sprite ? <Sprite set={sprite} act="idle" /> : <img src={heroSrc} alt="" />}
+            buddy={sprite ? <Sprite set={sprite} act={sprite.lose ? "lose" : "idle"} /> : <img src={heroSrc} alt="" />}
             lost={deadView ? (bossHP < BOSS_HP ? t("loseKeep") : "") : null}
             onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
             onEasier={() => fetchExplain(KU ? KU.easier
@@ -280,7 +285,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-shadow" />
           {(shield || (guarded && strike)) && <div className={"bt-bubble" + (strike ? " pop" : "")} />}
           {crit && <div className="bt-aura" />}
-          {sprite ? <Sprite set={sprite} act={right ? "attack" : "idle"} hurt={strike && !guarded} />
+          {sprite ? <Sprite set={sprite} act={right ? "attack" : strike && !guarded && sprite.hurt ? "hurt" : "idle"} delay={strike ? 420 : 0} />
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
         {combo >= 2 && !mid && <div className="bt-combo" key={combo}><b>{combo}</b>{t("btCombo")}</div>}
