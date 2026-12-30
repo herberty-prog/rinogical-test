@@ -4457,7 +4457,11 @@ const STR = {
       { name: "理科", teacher: "ミルス先生" },
       { name: "社会", teacher: "クロス先生" },
     ],
-    comingSoon: "準備中だよ！ もうすこし まってね 🌱",
+    lockedSubjects: [ // 3階の、まだ入れない扉
+      { name: "AI", teacher: "準備中" },
+      { name: "お金", teacher: "準備中" },
+    ],
+    comingSoon: "ここは まだ 準備中。もうすこし まってね",
     backToSubjects: "← 科目にもどる",
     arrangeHint: "ことばを ならべて 文を つくろう",
     arrangeTrayHint: "下の カード を タップして ならべよう",
@@ -4927,6 +4931,8 @@ function Rinogical() {
     im.src = url;
   }, []);
 
+  useEffect(() => { preloadHall(); }, []); // ホームの広間の絵を、ロード画面の間に読み始める
+
   /* 起動時：Firebase初期化 → デバイスID取得 → データ読込（無ければ初期設定へ） */
   useEffect(() => {
     let alive = true;
@@ -5169,49 +5175,116 @@ function TeacherIcon({ src, emoji, size = 50, dim = false }) {
   return <div style={{ fontSize: size * 0.72, lineHeight: 1, opacity: dim ? .85 : 1 }}>{emoji}</div>;
 }
 
-/* ---------- 科目をえらぶ（Phase2 ホーム）---------- */
+/* ---------- 科目をえらぶ（ホーム＝3階建ての扉の広間。2026-12-30）---------- */
+/* 広間の絵（assets/ui/hall.webp）の上に、札・動く先生・明かりを重ねる。
+   数字はすべて、元の絵（1449×2576）の上での位置。area＝押せる範囲 [左, 上, 右, 下]、sign＝札の中心 [x, y] */
+const HALL_W = 1449, HALL_H = 2576;
+const HALL_DOORS = [
+  { area: [190, 1575, 548, 2195], sign: [313, 1622], c: "170,110,255" },  // 数学
+  { area: [572, 1575, 962, 2195], sign: [725, 1622], c: "255,150,60" },   // 英語
+  { area: [975, 1575, 1340, 2195], sign: [1133, 1622], c: "90,160,255" }, // 国語
+  { area: [335, 1005, 705, 1590], sign: [465, 1052], c: "90,255,130" },   // 理科
+  { area: [838, 1005, 1175, 1590], sign: [973, 1052], c: "255,195,120" }, // 社会
+];
+const HALL_LOCKED = [ // 3階の、まだ入れない扉（AI・お金）
+  { area: [320, 470, 690, 1000], sign: [470, 520], lock: [470, 815] },
+  { area: [832, 470, 1220, 1000], sign: [975, 520], lock: [975, 815] },
+];
+const HALL_LIGHTS = [[83, 690], [1364, 690], [86, 1256], [1361, 1256], [88, 1816], [1361, 1816], [337, 565, 1], [725, 565, 1], [1113, 565, 1]]; // 3つめが1のものは紫のランプ
+const HALL_DUST = [[230, 1180], [640, 1150], [770, 1330], [1240, 1300], [560, 1800], [940, 1760], [180, 2260], [1230, 2300]];
+/* 先生の動き（1秒24コマ）。1コマ目で少し止まってから動く（止まる長さを変えて、全員がいっせいに動かないようにする） */
+const teacherSprite = (id, n, rows, hold, box) => ({ cols: 16, idle: { src: "hall_" + id, rows, seq: Array.from({ length: n }, (_, i) => i), ms: (i) => (i === 0 ? hold : 1000 / 24), box } });
+const HALL_TEACHERS = [
+  teacherSprite("magi", 160, 10, 1600, [25.278, 14.531, 13.611, "108/183"]),
+  teacherSprite("rumi", 118, 8, 500, [53.889, 14.531, 14.167, "112/180"]),
+  teacherSprite("sora", 90, 6, 3200, [81.944, 14.531, 11.389, "90/185"]),
+  teacherSprite("mils", 216, 14, 300, [36.667, 37.5, 12.778, "101/163"]),
+  teacherSprite("kros", 144, 9, 2400, [67.222, 37.5, 14.722, "117/163"]),
+];
+const hallAt = ([x, y]) => ({ left: x / HALL_W * 100 + "%", top: y / HALL_H * 100 + "%" });
+const hallArea = ([l, t, r, b]) => ({ ...hallAt([l, t]), width: (r - l) / HALL_W * 100 + "%", height: (b - t) / HALL_H * 100 + "%" });
+
+/* 起動したらすぐ読み始める（ホームが出たときに、広間がおくれて出ないように） */
+function preloadHall() {
+  loadBattleFont();
+  const im = new Image();
+  im.onload = () => HALL_TEACHERS.forEach(s => loadSheet(s.idle.src));
+  im.src = UI("hall");
+}
+
 function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
-  useEffect(() => { preloadBattle(); }, []); // バトルの画像を先に読み込む
-  const emojis = ["➗", "🔤", "✍️", "🔬", "🌏"];
-  const teacherIds = ["magi", "rumi", "sora", "mils", "kros"];
-  const open = [true, true, true, true, true]; // 数学・英語・国語・理科・社会を開放
+  const [go, setGo] = useState(-1); // 押した扉の番号（近づく演出の間だけ）
+  const timer = useRef(null), soonTimer = useRef(null);
+  useEffect(() => {
+    preloadHall();
+    const id = setTimeout(preloadBattle, 1500); // 広間の絵を先に読んでから、バトルの画像を読む
+    return () => { clearTimeout(id); clearTimeout(timer.current); clearTimeout(soonTimer.current); };
+  }, []);
   const handlers = [onMath, onEnglish, onKokugo, onRika, onShakai];
-  const subs = t("subjects").map((s, i) => ({
-    ...s, emoji: emojis[i], open: open[i],
-    teacherImg: assetUrl(ASSETS.teachers[teacherIds[i]]),
-  }));
+  const sprite = char && HERO_SPRITES[char.id];
+  const enter = (i) => { if (go >= 0) return; setGo(i); timer.current = setTimeout(handlers[i], 430); };
+  const locked = () => { setSoon(true); clearTimeout(soonTimer.current); soonTimer.current = setTimeout(() => setSoon(false), 2600); };
+  const d = go >= 0 ? HALL_DOORS[go] : null;
+  const origin = d ? `${d.sign[0] / HALL_W * 100}% ${(d.area[1] + d.area[3]) / 2 / HALL_H * 100}%` : undefined;
   return (
-    <div style={{ animation: "rino-pop .4s ease", position: "relative", minHeight: 520 }}>
-      <HUD level={null} coins={coins} name={nickname} />
-      <div style={{ textAlign: "center", marginBottom: 6 }}>
-        <Hero accent={char?.accent} size={110} src={assetUrl(char?.img)} />
+    <div className="bt-root hl-root">
+      <BattleCss /><HallCss />
+      <div className={"hl-fit" + (d ? " go" : "")} style={{ transformOrigin: origin }}>
+        <img className="hl-img" src={UI("hall")} alt="" />
+        {HALL_TEACHERS.map((s, i) => <Sprite key={i} set={s} act="idle" />)}
+        <div className="hl-dark" />
+        {HALL_LIGHTS.map((p, i) => <i key={i} className={"hl-light" + (p[2] ? " lamp" : "")} style={{ ...hallAt(p), animationDelay: `-${(i * 0.73) % 2.4}s` }} />)}
+        {HALL_DUST.map((p, i) => <i key={i} className="hl-dust" style={{ ...hallAt(p), animationDelay: `-${i * 0.9}s` }} />)}
+        {t("lockedSubjects").map((s, i) => { const L = HALL_LOCKED[i]; return (
+          <React.Fragment key={i}>
+            <img className="hl-lock" src={UI("lock")} alt="" style={hallAt(L.lock)} />
+            <span className="hl-sign off" style={hallAt(L.sign)}><b>{s.name}</b><small>{s.teacher}</small></span>
+            <button className="hl-door" aria-label={s.name + " " + s.teacher} style={hallArea(L.area)} onClick={locked} />
+          </React.Fragment>); })}
+        {t("subjects").map((s, i) => { const D = HALL_DOORS[i]; return (
+          <React.Fragment key={i}>
+            <span className="hl-sign" style={hallAt(D.sign)}><b>{s.name}</b><small>{s.teacher}</small></span>
+            <button className={"hl-door" + (go === i ? " on" : "")} aria-label={s.name + " " + s.teacher} style={{ ...hallArea(D.area), "--c": D.c }} onClick={() => enter(i)} />
+          </React.Fragment>); })}
       </div>
-      <h2 style={{ textAlign: "center", fontSize: 20, fontWeight: 900, marginBottom: 14 }}>{t("chooseSubject")}</h2>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        {subs.map((s, i) => (
-          <button key={i} className="rino-btn"
-            onClick={s.open ? (handlers[i] || onMath) : () => setSoon(true)}
-            style={{ ...clay(s.open ? C.bg1 : "#221a3d"), border: "none", padding: "16px 12px", textAlign: "center",
-              cursor: "pointer", opacity: s.open ? 1 : .6,
-              ...(s.open ? { animation: "rino-glow 2.6s ease-in-out infinite" } : {}) }}>
-            <div style={{ position: "relative", display: "inline-block", marginBottom: 4 }}>
-              <TeacherIcon src={s.teacherImg} emoji={s.emoji} size={52} dim={!s.open} />
-              {!s.open && <span style={{ position: "absolute", top: -6, right: -10, fontSize: 16 }}>🔒</span>}
-            </div>
-            <div style={{ fontWeight: 900, fontSize: 16, color: s.open ? C.aqua : C.inkDim }}>{s.name}</div>
-            <div style={{ fontSize: 11, color: C.inkDim, marginTop: 2 }}>{s.teacher}</div>
-          </button>
-        ))}
+      <div className="bt-top">
+        <span className="bt-coin">{nickname}</span>
+        <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
       </div>
-      {soon && (
-        <div style={{ ...clay(C.bg1), marginTop: 14, padding: "12px 16px", textAlign: "center",
-          color: C.gold, fontWeight: 800, fontSize: 14, animation: "rino-pop .3s ease" }}>
-          {t("comingSoon")}
-        </div>
-      )}
+      <div className={"hl-hero" + (sprite ? " sp" : "")}>
+        {sprite ? <Sprite set={sprite} act="idle" /> : <img src={assetUrl(char?.img)} alt="" />}
+      </div>
+      <h2 className="hl-say">{soon ? t("comingSoon") : t("chooseSubject")}</h2>
+      <div className={"hl-fade" + (d ? " on" : "")} />
     </div>
   );
+}
+
+function HallCss() {
+  return <style>{`
+  .hl-root{height:100vh;height:100dvh;min-height:0;background:#1b1512}
+  .hl-fit{position:absolute;left:50%;bottom:0;width:max(100%,56.25vh);width:max(100%,56.25dvh);aspect-ratio:${HALL_W}/${HALL_H};translate:-50% 0}
+  .hl-fit.go{transform:scale(2.5);transition:transform .45s cubic-bezier(.5,0,.8,.5)}
+  .hl-img{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hl-dark{position:absolute;left:0;right:0;top:17%;height:23%;background:linear-gradient(rgba(12,9,20,0),rgba(12,9,20,.56) 14%,rgba(12,9,20,.56) 96%,rgba(12,9,20,0))}
+  .hl-light{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;background:radial-gradient(rgba(255,175,80,.4),rgba(255,150,50,0) 66%);animation:bt-flicker 2.4s ease-in-out infinite;pointer-events:none}
+  .hl-light.lamp{width:96px;height:96px;margin:-48px;background:radial-gradient(rgba(220,130,255,.42),rgba(170,80,255,0) 66%);animation-duration:3.6s}
+  .hl-dust{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffd98a;box-shadow:0 0 6px 2px rgba(255,200,100,.55);animation:hl-dust 7s ease-in-out infinite;pointer-events:none}
+  .hl-sign{position:absolute;transform:translate(-50%,-50%);background:url(${UI("plate")}) center/100% 100%;padding:4px 16px 6px;line-height:1.12;text-align:center;white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.8);filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));pointer-events:none}
+  .hl-sign b{display:block;font-size:19px}.hl-sign small{display:block;font-size:11px;color:#ffe2a0}
+  .hl-sign.off{filter:brightness(.72) saturate(.6) drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+  .hl-lock{position:absolute;width:46px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.8));pointer-events:none}
+  .bt-root .hl-door{position:absolute;padding:0;background:none;border-radius:26px;-webkit-tap-highlight-color:transparent}
+  .bt-root .hl-door:active,.bt-root .hl-door.on{background:radial-gradient(rgba(var(--c,150,150,170),.5),rgba(var(--c,150,150,170),0) 70%)}
+  .hl-hero{position:absolute;z-index:3;left:8px;bottom:calc(var(--bot) + 8px);width:104px;pointer-events:none}.hl-hero.sp{left:2px;width:176px}
+  .hl-hero:before{content:"";position:absolute;left:14%;right:10%;bottom:-3%;height:14%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),rgba(0,0,0,0) 70%)}.hl-hero.sp:before{left:18%;right:42%}
+  .hl-hero img{width:100%;display:block;position:relative}
+  .hl-say{position:absolute;z-index:3;left:158px;right:16px;bottom:calc(var(--bot) + 24px);margin:0;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:9px 14px 11px;font-size:17px;line-height:1.4;font-weight:800;word-break:keep-all;box-shadow:inset 0 -4px 0 rgba(120,80,40,.2),0 4px 10px rgba(0,0,0,.5);pointer-events:none}
+  .hl-say:before{content:"";position:absolute;left:-11px;top:18px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
+  .hl-fade{position:absolute;inset:0;z-index:6;background:#120d0a;opacity:0;pointer-events:none;transition:opacity .4s ease-in .05s}.hl-fade.on{opacity:1}
+  @keyframes hl-dust{0%,100%{transform:translate(0,0);opacity:0}25%{opacity:.9}50%{transform:translate(9px,-26px);opacity:.5}80%{opacity:.8}}
+  `}</style>;
 }
 
 /* ---------- ホーム（試練の間）---------- */
@@ -5221,35 +5294,32 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
   // 部屋の並びは SUBJECT_ROOMS（39_kokugo_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
   const rooms = t(R.roomsKey).map((r, i) => ({ ...r, open: i < R.keys.length }));
+  const meta = SUBJECT_META[subjectKey] || SUBJECT_META.math;
+  const color = (HALL_DOORS[["math", "english", "kokugo", "rika", "shakai"].indexOf(subjectKey)] || HALL_DOORS[0]).c; // 番号の玉は、ホームの扉と同じ色
   return (
-    <div style={{ animation: "rino-pop .4s ease", position: "relative", minHeight: 520 }}>
-      <HUD level={level} coins={coins} name={nickname} />
-      <div style={{ textAlign: "center", marginBottom: 6 }}><Hero accent={char?.accent} size={120} src={assetUrl(char?.img)} /></div>
-      <h2 style={{ textAlign: "center", fontSize: 20, fontWeight: 900, marginBottom: 14 }}>{t("chooseTrial")}</h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {rooms.map((r, i) => (
-          <button key={i} className="rino-btn" disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}
-            style={{ ...clay(r.open ? C.bg1 : "#221a3d"), border: "none", padding: "16px 18px", textAlign: "left",
-              display: "flex", alignItems: "center", gap: 12, cursor: r.open ? "pointer" : "default", opacity: r.open ? 1 : .55,
-              ...(r.open ? { animation: "rino-glow 2.6s ease-in-out infinite" } : {}) }}>
-            <div style={{ fontSize: 30 }}>{r.open ? "🗝️" : <Lock size={26} color={C.inkDim} />}</div>
-            <div>
-              <div style={{ fontWeight: 900, fontSize: 16, color: r.open ? C.aqua : C.inkDim }}>{r.name}</div>
-              <div style={{ fontSize: 12, color: C.inkDim }}>{r.sub}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {onBack && (
-        <div style={{ textAlign: "center", marginTop: 16 }}>
-          <button onClick={onBack} className="rino-btn"
-            style={{ background: "transparent", border: "none", color: C.inkDim, fontWeight: 700,
-              fontSize: 13, cursor: "pointer", textDecoration: "underline" }}>
-            {t("backToSubjects")}
-          </button>
+    <div className="bt-root hm-root" style={{ "--c": color }}>
+      <BattleCss /><RoomsCss />
+      <div className="bt-stage hm-class">
+        <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
+        <div className="bt-top">
+          {onBack ? <button className="rino-btn bt-back" onClick={onBack}>{t("backToSubjects")}</button> : <span />}
+          <span className="bt-coin">Lv.{level}<Coins size={15} color="#ffd56b" />{coins}</span>
         </div>
-      )}
+        <img className="bt-sensei" src={meta.teacherImg} alt="" />
+        <h2 className="hm-say">{t("chooseTrial")}</h2>
+      </div>
+      <div className="bt-desk bt-lesson">
+        <div className="bt-plank" />
+        <div className="bt-body">
+          <div className="hm-list">
+            {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
+              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}>
+                <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
+                <span><b>{r.name}</b><em>{unitName}</em><small>{boss}</small></span>
+              </button>); })}
+          </div>
+        </div>
+      </div>
 
       {/* 開発者用：小さめ・薄色の隠しボタン。画面（ビューポート）の右下に固定。DEV_PANEL_ENABLED=false で消える */}
       {DEV_PANEL_ENABLED && (
@@ -5265,11 +5335,30 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
   );
 }
 
+/* 部屋えらびだけの見た目。土台（石の部屋・木の机・札）はバトルの BattleCss をそのまま使う */
+function RoomsCss() {
+  return <style>{`
+  .hm-root{animation:hm-in .35s ease-out}
+  @keyframes hm-in{0%{opacity:0}100%{opacity:1}}
+  .hm-say{position:absolute;left:180px;right:16px;bottom:64px;z-index:3;margin:0;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:11px 14px 13px;font-size:19px;line-height:1.45;font-weight:800;box-shadow:inset 0 -4px 0 rgba(120,80,40,.2),0 4px 10px rgba(0,0,0,.5)}
+  .hm-say:before{content:"";position:absolute;left:-11px;top:34px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
+  .hm-class{flex:0 0 auto;height:calc(var(--top) + 196px)}
+  .hm-class .bt-bg{bottom:-420px}
+  .hm-list{display:flex;flex-direction:column;gap:7px;width:100%;max-width:430px;margin:0 auto}
+  .hm-room{width:100%;box-sizing:border-box;min-height:82px;background:none;border-style:solid!important;border-width:13px 16px!important;border-image:url(${UI("button")}) 46 54 46 54 fill stretch!important;padding:0 2px;display:flex;align-items:center;gap:12px;text-align:left;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
+  .hm-room:active{transform:translateY(3px) scale(.99)}.hm-room.off{filter:brightness(.55) saturate(.5)}
+  .hm-no{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff3cf;background:radial-gradient(circle at 36% 28%,color-mix(in srgb,rgb(var(--c)) 70%,#fff),color-mix(in srgb,rgb(var(--c)) 72%,#201030) 52%,color-mix(in srgb,rgb(var(--c)) 38%,#120a1c));box-shadow:0 0 0 3px #8a5a34,0 0 0 4px #4b2c16,inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 2px 2px rgba(0,0,0,.5)}
+  .hm-room b{display:block;font-size:18px;line-height:1.3}.hm-room em{display:block;font-style:normal;font-size:15px;line-height:1.35;color:#6b3f8f}.hm-room small{display:block;font-size:12px;line-height:1.35;color:#8a5a3a}
+  .bt-lesson .bt-body{padding:6px 14px calc(var(--bot) + 14px)}
+  `}</style>;
+}
+
 /* バトル画面の部品（2026-12-30 の新しい見た目）。画像は assets/ui/ の .webp。
    ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
    ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
-/* コマ送りの動き。idle は行って戻る（ピンポン）、attack は1回だけ再生して idle に戻る。
-   seq は「コマ番号の並び」、ms は1コマの長さ */
+/* コマ送りの動き。idle は行って戻る（ピンポン）、attack と hurt は1回だけ再生して idle に戻る。
+   loop があるもの（win / lose）は、最後まで行ったら loop 番目から後ろをくり返す。
+   seq は「コマ番号の並び」、ms は1コマの長さ。cols は動きごとに変えてもよい */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const BOSS_SPRITES = {
   darknumber: {
@@ -5281,9 +5370,12 @@ const BOSS_SPRITES = {
 };
 const HERO_SPRITES = {
   myao: {
-    poster: "myao_poster", cols: 6,
-    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84 },
-    attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48) },
+    poster: "myao_poster", cols: 6, framed: true, // framed＝自分で横長の枠を持つ。box はその枠に対する％
+    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [0, 0, 100, "380/295"] },
+    attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48), box: [0, 0, 100, "380/295"] },
+    hurt: { src: "myao_hurt", rows: 4, seq: range(0, 18), ms: () => 44, box: [-2.75, -1.38, 71.84, "273/292"] },
+    lose: { src: "myao_lose", rows: 4, seq: [...range(0, 19), ...range(1, 18).reverse()], ms: () => 125, loop: 0, box: [-4.41, -0.09, 71.58, "272/274"] },
+    win: { src: "myao_win", cols: 8, rows: 7, seq: range(0, 54), ms: (i) => (i < 26 ? 62 : i < 33 ? 110 : 150), loop: 33, box: [-3.41, -1.38, 72.11, "274/384"] },
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
@@ -5297,35 +5389,38 @@ function loadSheet(name) {
   return s;
 }
 /* 1コマずつ canvas に描く（大きい画像を背景にして動かすより、iPhoneの負担が軽い） */
-function Sprite({ set, act, delay = 0, hurt }) {
+function Sprite({ set, act, delay = 0 }) {
   const box = useRef(null), poster = useRef(null), idleAt = useRef(0);
   useEffect(() => {
     let cur = "idle", i = idleAt.current, last = performance.now(), raf, shown = false;
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
+    const stay = set[act].loop != null; // win / lose は、読み終わるまで待ってから必ず入る
     let done = act === "idle";
+    if (stay && loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; }
     ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
     const draw = () => {
       const a = set[cur], cv = box.current, sh = loadSheet(a.src);
       if (!cv || !sh.ok) return;
-      const w = Math.floor(sh.im.naturalWidth / set.cols), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
+      const n = a.cols || set.cols;
+      const w = Math.floor(sh.im.naturalWidth / n), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (a.box && cv.dataset.cur !== cur) { cv.style.left = a.box[0] + "%"; cv.style.bottom = a.box[1] + "%"; cv.style.width = a.box[2] + "%"; cv.style.aspectRatio = a.box[3]; }
       cv.dataset.cur = cur;
       const g = cv.getContext("2d");
       g.clearRect(0, 0, w, h);
-      g.drawImage(sh.im, (f % set.cols) * w, Math.floor(f / set.cols) * h, w, h, 0, 0, w, h);
+      g.drawImage(sh.im, (f % n) * w, Math.floor(f / n) * h, w, h, 0, 0, w, h);
       if (!shown) { shown = true; if (poster.current) poster.current.style.display = "none"; }
     };
     const tick = (now) => {
       let moved = !shown;
       if (!done && now >= from) {
         if (loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; last = now; moved = true; }
-        else if (now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
+        else if (!stay && now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
       }
       while (now - last >= set[cur].ms(i)) {
         last += set[cur].ms(i); i++; moved = true;
         if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
-        if (i >= set[cur].seq.length) { i = 0; cur = "idle"; }
+        if (i >= set[cur].seq.length) { if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; } }
       }
       if (cur === "idle") idleAt.current = i;
       if (moved) draw();
@@ -5334,11 +5429,11 @@ function Sprite({ set, act, delay = 0, hurt }) {
     draw(); raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [act]);
-  const b = set.idle.box, at = b ? { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] } : undefined;
+  const b = set.idle.box, at = { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] };
   return (
-    <div className={b ? undefined : "bt-sprite"} style={{ animation: hurt ? "rino-sad .6s ease .4s" : undefined }}>
-      <img ref={poster} src={UI(set.poster)} alt="" style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-      <canvas ref={box} style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    <div style={set.framed ? { position: "relative", width: "100%", aspectRatio: "616/478" } : undefined}>
+      {set.poster && <img ref={poster} src={UI(set.poster)} alt="" style={at} />}
+      <canvas ref={box} style={at} />
     </div>
   );
 }
@@ -5432,7 +5527,6 @@ function BattleCss() {
   .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
   .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
   .bt-hero.sp .bt-shadow{left:18%;right:42%;bottom:-2%;height:12%}.bt-hero.sp .bt-bubble{inset:-9% 26% -9% -2%}
-  .bt-sprite{width:100%;aspect-ratio:616/478;position:relative;background-repeat:no-repeat;transform-origin:40% 100%}
   .bt-hero img{width:100%;display:block;position:relative;transform-origin:50% 100%}
   .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
   .bt-token{position:absolute;font-size:26px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}
@@ -5821,6 +5915,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const pinch = isPinch(hp, shield), chance = isChance(bossHP, combo, crit), defeated = bossHP <= 0;
   const sprite = char && HERO_SPRITES[char.id]; // 動きの素材があるキャラだけ、コマ送りで動かす
   const heroSrc = assetUrl(char?.img);
+  // 勝ち負けが近づいたら、その動きの画像を先に読んでおく
+  useEffect(() => {
+    if (sprite && sprite.win && bossHP <= BOSS_HP / 2) loadSheet(sprite.win.src);
+    if (sprite && sprite.lose && hp <= PLAYER_HP / 2) loadSheet(sprite.lose.src);
+  }, [bossHP, hp]);
   const isNum = problem && problem.type === "number" && !problem.text;
   const mid = !!(problem && (problem.fig || mode === "arrange")) && !(wrong && !strike) && !dead; // 図つき・ならべかえは縦に長いので、舞台を少し低くする
   const deadView = dead && !strike;
@@ -5851,7 +5950,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         <div className="bt-plank" />
         <div className="bt-body">
           <ExplainPanel problem={problem} isNum={isNum} picked={picked} explain={explain} explaining={explaining} teacher={meta.teacher}
-            buddy={sprite ? <Sprite set={sprite} act="idle" /> : <img src={heroSrc} alt="" />}
+            buddy={sprite ? <Sprite set={sprite} act={sprite.lose ? "lose" : "idle"} /> : <img src={heroSrc} alt="" />}
             lost={deadView ? (bossHP < BOSS_HP ? t("loseKeep") : "") : null}
             onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
             onEasier={() => fetchExplain(KU ? KU.easier
@@ -5891,7 +5990,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-shadow" />
           {(shield || (guarded && strike)) && <div className={"bt-bubble" + (strike ? " pop" : "")} />}
           {crit && <div className="bt-aura" />}
-          {sprite ? <Sprite set={sprite} act={right ? "attack" : "idle"} hurt={strike && !guarded} />
+          {sprite ? <Sprite set={sprite} act={right ? "attack" : strike && !guarded && sprite.hurt ? "hurt" : "idle"} delay={strike ? 420 : 0} />
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
         {combo >= 2 && !mid && <div className="bt-combo" key={combo}><b>{combo}</b>{t("btCombo")}</div>}
@@ -5973,7 +6072,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
 
 /* ---------- 勝利 ---------- */
 function Victory({ char, level, coins, nickname, learned = [], onHome }) {
-  // 勝利画面のキャラだけ Lottie を試す（無ければ従来の画像/SVGに自動で戻る）
+  const sprite = char && HERO_SPRITES[char.id]; // 勝ちの動きがあるキャラは、コマ送りで動かす
+  // 無いキャラは Lottie を試す（それも無ければ従来の画像/SVGに自動で戻る）
   const heroLottie = char && char.id ? LOTTIE.chars[char.id] : null;
   const heroLottieSet = heroLottie ? {
     idle: assetUrl(heroLottie.idle), happy: assetUrl(heroLottie.happy), sad: assetUrl(heroLottie.sad),
@@ -5981,7 +6081,9 @@ function Victory({ char, level, coins, nickname, learned = [], onHome }) {
   return (
     <div style={{ textAlign: "center", animation: "rino-pop .4s ease" }}>
       <div style={{ display: "flex", justifyContent: "center" }}>
-        <Hero accent={char?.accent} mood="happy" size={170} src={assetUrl(char?.img)} lottieSet={heroLottieSet} />
+        {sprite && sprite.win
+          ? <div style={{ width: 290, height: 290, position: "relative" }}><div style={{ position: "absolute", left: 23, bottom: 4, width: 290 }}><Sprite set={sprite} act="win" /></div></div>
+          : <Hero accent={char?.accent} mood="happy" size={170} src={assetUrl(char?.img)} lottieSet={heroLottieSet} />}
       </div>
       <h2 style={{ fontSize: 26, fontWeight: 900, color: C.gold, textShadow: `0 0 20px ${C.gold}` }}>{t("sealBroken")}</h2>
       <p style={{ color: C.inkDim, margin: "6px 0 18px" }}>{t("guardianReturned")}<br />{t("wellDone", nickname)}</p>
