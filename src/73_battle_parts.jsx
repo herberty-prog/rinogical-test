@@ -1,7 +1,7 @@
 /* バトル画面の部品（2026-12-30 の新しい見た目）。画像は assets/ui/ の .webp。
    ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
    ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
-/* コマ送りの動き。idle は行って戻る（ピンポン）、attack と hurt は1回だけ再生して idle に戻る。
+/* コマ送りの動き。idle はずっとくり返す（ボスは行って戻る。ミャオは最後が最初につながる）、attack と hurt は1回だけ再生して idle に戻る。
    loop があるもの（win / lose）は、最後まで行ったら loop 番目から後ろをくり返す。
    seq は「コマ番号の並び」、ms は1コマの長さ。cols は動きごとに変えてもよい */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -16,7 +16,7 @@ const BOSS_SPRITES = {
 const HERO_SPRITES = {
   myao: {
     poster: "myao_poster", cols: 6, framed: true, // framed＝自分で横長の枠を持つ。box はその枠に対する％
-    idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [0, 0, 100, "380/295"] },
+    idle: { src: "myao_idle", cols: 10, rows: 7, seq: range(0, 69), ms: () => 1000 / 24, box: [1.8, -0.13, 65.26, "248/294"] }, // 1秒24コマ。最後のコマが最初につながる
     attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48), box: [0, 0, 100, "380/295"] },
     hurt: { src: "myao_hurt", rows: 4, seq: range(0, 18), ms: () => 44, box: [-2.75, -1.38, 71.84, "273/292"] },
     lose: { src: "myao_lose", rows: 4, seq: [...range(0, 19), ...range(1, 18).reverse()], ms: () => 125, loop: 0, box: [-4.41, -0.09, 71.58, "272/274"] },
