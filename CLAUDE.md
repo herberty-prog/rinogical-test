@@ -100,7 +100,8 @@
   - 画像は .webp にして軽くする。前からある .png（bg・chars・teachers・bosses）は元の絵として残してあるだけで、アプリでは使っていない。
   - **ホームは済み（2026-12-30・実機確認待ち）**。1枚絵 `hall.webp` の上に、札・動く先生5人（`hall_〇〇.webp`）・明かりを重ねる。1階＝数学・英語・国語、2階＝理科・社会、3階＝AI・お金（まだ準備中なので、暗くして錠前をかけてある）。
   - 動きがあるのは、あいぼうのミャオと、ダーク・ナンバーと、ホームの先生5人だけ。**ほかのボスの部屋にも、今はダーク・ナンバーの絵が出る。** ルゥは前の絵のまま。
-  - 残り：ルゥ、部屋えらび・勝利の画面、解説の先生の動き、ほかのボス36体、教科ごとの背景。
+  - **部屋えらびも済み（実機確認待ち）**。番号の玉は、ホームの扉と同じ色。
+  - 残り：ルゥ、勝利の画面、解説の先生の動き、ほかのボス36体、教科ごとの背景。
 - **⑩ バトルのゲーム性**：**打ち合わせ済み（2026-12-23）。決定は `docs/game-design.md`**（先頭の「決まったこと」が正。後半は検討の記録）。もとは本人の要望（2026-11-21）で、ピンチ・チャンス・勝ち負けの演出、コンボ、MPと魔法を入れる。**順番4まで済み（2026-12-25。実機確認待ち）**。
   - **作る順番（1つずつ別の変更にする）**：1. ルールのファイル `src/73_battle_rules.jsx` を作り、今の数値を移す（動きは変えない） → 2. ボスHP150とコンボ → 3. ピンチ・チャンス・勝ち負けの演出 → 4. MPと魔法（正解を消さないことを verify で確かめる）。
   - 上の1〜4が済んだので、フェーズ6の文言の仕上げ（i18n）に着手できる。ゲーム性で足した文言は、最初から `t()` で書いてある。
@@ -183,7 +184,7 @@
 | `60_app.jsx` | `Rinogical`（メイン。画面の出し分け・セーブ処理）**`export default` はここ1行だけ**（ビルド時に自動で外れる） |
 | `70_screen_start.jsx` | `Loading` / `CHARACTERS` / `CharacterSelect` / `NameInput` / `ReLogin`（ログインし直し：メール＋パスワード・パスワードを忘れたとき）/ `Tutorial` |
 | `71_teacher_icon.jsx` | `TeacherIcon` |
-| `72_screen_home.jsx` | `SubjectHome`（ホーム＝3階建ての扉の広間）/ `HALL_〇〇`（扉・札・錠前・明かりの位置の表。数字は元の絵 1449×2576 の上での位置）/ `HALL_TEACHERS`（先生の動きの表）/ `HallCss` / `preloadHall`（画像の先読み。60 から呼ぶ）/ `Home`（部屋えらび）。`Sprite`・`loadSheet`・`UI` は 73 にあるので、関数の中からだけ使う（ファイルのいちばん外側で 73 の `const` を使うと、読み込み順でエラーになる） |
+| `72_screen_home.jsx` | `SubjectHome`（ホーム＝3階建ての扉の広間）/ `HALL_〇〇`（扉・札・錠前・明かりの位置の表。数字は元の絵 1449×2576 の上での位置）/ `HALL_TEACHERS`（先生の動きの表）/ `HallCss` / `preloadHall`（画像の先読み。60 から呼ぶ）/ `Home`（部屋えらび。上に先生、下に番号つきの石の札）/ `RoomsCss`。`Sprite`・`loadSheet`・`UI` は 73 にあるので、関数の中からだけ使う（ファイルのいちばん外側で 73 の `const` を使うと、読み込み順でエラーになる） |
 | `73_battle_parts.jsx` | バトル画面の部品：`Sprite`（コマ送りの動き）/ `BOSS_SPRITES` / `HERO_SPRITES`（動きの表）/ `SpellCards`（魔法カード）/ `ExplainPanel`（先生の解説）/ `BattleCss`（この画面だけの見た目）/ `preloadBattle`（画像の先読み）。画像は `assets/ui/*.webp` |
 | `73_battle_rules.jsx` | バトルのルール：`BOSS_HP` / `PLAYER_HP` / `HIT_DMG` / `TAKE_DMG` / `hitDamage`（コンボと会心込みのダメージ）/ `isPinch` / `isChance`（ピンチ・チャンスの条件）/ `MP_MAX` / `SPELLS`（魔法の表：覚えるレベル・使うMP・回数。強さはここの数字だけ直す）/ `topLevel`（全教科でいちばん高いレベル）/ `newSpells`（新しく覚えた魔法）/ `pickWrong`（消す選択肢。正解はえらばない）/ `firstTile`（ならべかえの最初の札）/ `canCast`（今使えるか）。数値と計算だけを置き、画面の部品は入れない。決定は `docs/game-design.md` |
 | `73_screen_battle.jsx` | `MarkedText`（問題文の対象語を強調）/ `RECENT_PROBLEMS`（同じ問題が続けて出ないための記録。教科・単元ごとに直近6問）/ `Battle`（`nextProblem` が引き直し、`makeProblem` が1問つくる。`castSpell` が魔法を使う）/ `SpellBar`（魔法のボタン4つ）/ `ExplainPanel` |

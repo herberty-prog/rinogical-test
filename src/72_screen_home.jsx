@@ -117,35 +117,32 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
   // 部屋の並びは SUBJECT_ROOMS（39_kokugo_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
   const rooms = t(R.roomsKey).map((r, i) => ({ ...r, open: i < R.keys.length }));
+  const meta = SUBJECT_META[subjectKey] || SUBJECT_META.math;
+  const color = (HALL_DOORS[["math", "english", "kokugo", "rika", "shakai"].indexOf(subjectKey)] || HALL_DOORS[0]).c; // 番号の玉は、ホームの扉と同じ色
   return (
-    <div style={{ animation: "rino-pop .4s ease", position: "relative", minHeight: 520 }}>
-      <HUD level={level} coins={coins} name={nickname} />
-      <div style={{ textAlign: "center", marginBottom: 6 }}><Hero accent={char?.accent} size={120} src={assetUrl(char?.img)} /></div>
-      <h2 style={{ textAlign: "center", fontSize: 20, fontWeight: 900, marginBottom: 14 }}>{t("chooseTrial")}</h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {rooms.map((r, i) => (
-          <button key={i} className="rino-btn" disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}
-            style={{ ...clay(r.open ? C.bg1 : "#221a3d"), border: "none", padding: "16px 18px", textAlign: "left",
-              display: "flex", alignItems: "center", gap: 12, cursor: r.open ? "pointer" : "default", opacity: r.open ? 1 : .55,
-              ...(r.open ? { animation: "rino-glow 2.6s ease-in-out infinite" } : {}) }}>
-            <div style={{ fontSize: 30 }}>{r.open ? "🗝️" : <Lock size={26} color={C.inkDim} />}</div>
-            <div>
-              <div style={{ fontWeight: 900, fontSize: 16, color: r.open ? C.aqua : C.inkDim }}>{r.name}</div>
-              <div style={{ fontSize: 12, color: C.inkDim }}>{r.sub}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {onBack && (
-        <div style={{ textAlign: "center", marginTop: 16 }}>
-          <button onClick={onBack} className="rino-btn"
-            style={{ background: "transparent", border: "none", color: C.inkDim, fontWeight: 700,
-              fontSize: 13, cursor: "pointer", textDecoration: "underline" }}>
-            {t("backToSubjects")}
-          </button>
+    <div className="bt-root hm-root" style={{ "--c": color }}>
+      <BattleCss /><RoomsCss />
+      <div className="bt-stage hm-class">
+        <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
+        <div className="bt-top">
+          {onBack ? <button className="rino-btn bt-back" onClick={onBack}>{t("backToSubjects")}</button> : <span />}
+          <span className="bt-coin">Lv.{level}<Coins size={15} color="#ffd56b" />{coins}</span>
         </div>
-      )}
+        <img className="bt-sensei" src={meta.teacherImg} alt="" />
+        <h2 className="hm-say">{t("chooseTrial")}</h2>
+      </div>
+      <div className="bt-desk bt-lesson">
+        <div className="bt-plank" />
+        <div className="bt-body">
+          <div className="hm-list">
+            {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
+              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}>
+                <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
+                <span><b>{r.name}</b><em>{unitName}</em><small>{boss}</small></span>
+              </button>); })}
+          </div>
+        </div>
+      </div>
 
       {/* 開発者用：小さめ・薄色の隠しボタン。画面（ビューポート）の右下に固定。DEV_PANEL_ENABLED=false で消える */}
       {DEV_PANEL_ENABLED && (
@@ -159,4 +156,22 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
       {DEV_PANEL_ENABLED && devOpen && <DevPanel onClose={() => setDevOpen(false)} />}
     </div>
   );
+}
+
+/* 部屋えらびだけの見た目。土台（石の部屋・木の机・札）はバトルの BattleCss をそのまま使う */
+function RoomsCss() {
+  return <style>{`
+  .hm-root{animation:hm-in .35s ease-out}
+  @keyframes hm-in{0%{opacity:0}100%{opacity:1}}
+  .hm-say{position:absolute;left:180px;right:16px;bottom:64px;z-index:3;margin:0;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:11px 14px 13px;font-size:19px;line-height:1.45;font-weight:800;box-shadow:inset 0 -4px 0 rgba(120,80,40,.2),0 4px 10px rgba(0,0,0,.5)}
+  .hm-say:before{content:"";position:absolute;left:-11px;top:34px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
+  .hm-class{flex:0 0 auto;height:calc(var(--top) + 196px)}
+  .hm-class .bt-bg{bottom:-420px}
+  .hm-list{display:flex;flex-direction:column;gap:7px;width:100%;max-width:430px;margin:0 auto}
+  .hm-room{width:100%;box-sizing:border-box;min-height:82px;background:none;border-style:solid!important;border-width:13px 16px!important;border-image:url(${UI("button")}) 46 54 46 54 fill stretch!important;padding:0 2px;display:flex;align-items:center;gap:12px;text-align:left;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
+  .hm-room:active{transform:translateY(3px) scale(.99)}.hm-room.off{filter:brightness(.55) saturate(.5)}
+  .hm-no{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff3cf;background:radial-gradient(circle at 36% 28%,color-mix(in srgb,rgb(var(--c)) 70%,#fff),color-mix(in srgb,rgb(var(--c)) 72%,#201030) 52%,color-mix(in srgb,rgb(var(--c)) 38%,#120a1c));box-shadow:0 0 0 3px #8a5a34,0 0 0 4px #4b2c16,inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 2px 2px rgba(0,0,0,.5)}
+  .hm-room b{display:block;font-size:18px;line-height:1.3}.hm-room em{display:block;font-style:normal;font-size:15px;line-height:1.35;color:#6b3f8f}.hm-room small{display:block;font-size:12px;line-height:1.35;color:#8a5a3a}
+  .bt-lesson .bt-body{padding:6px 14px calc(var(--bot) + 14px)}
+  `}</style>;
 }
