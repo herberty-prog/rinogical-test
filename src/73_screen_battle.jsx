@@ -64,15 +64,20 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const strikeTimer = useRef(null);
   useEffect(() => () => { clearTimeout(winTimer.current); clearTimeout(strikeTimer.current); }, []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
+  // AIの問題は待ち時間が長いので、今の問題をといている間に、次の1問を先に用意しておく。
+  // バトルの1問目は用意できていないので、AIを使わずにすぐ出す。
+  const ahead = useRef(null);
+
   async function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
     setHelped(false); setErased([]); setHintText(""); setGuarded(false);
     const lv = prog.level;
     const rkey = subjectKey + "/" + (U || KU ? unitKey : "");
     const recent = RECENT_PROBLEMS[rkey] || (RECENT_PROBLEMS[rkey] = []);
+    const ready = ahead.current; ahead.current = null;
     let p;
     for (let i = 0; i < RECENT_TRIES; i++) {
-      p = await makeProblem(lv, i > 0); // 引き直しのときはAIを呼ばない（通信で待たせないため）
+      p = (i === 0 && ready) ? await ready : await makeProblem(lv, true); // 引き直しのときはAIを呼ばない（通信で待たせないため）
       if (p.kind === "応用" || !recent.includes(p.rid || `${p.q}|${p.a}`)) break;
     }
     // それでも直前とまったく同じなら、もう少しだけ引き直す（「立て続けに同じ問題」だけは必ず避ける）
@@ -83,6 +88,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     setProblem(p); setChoices(ch);
     setMode(p.ui || "choice"); setInputVal("");
     setPhase("answer");
+    if (!KU && U.genOyou && lv >= 5) ahead.current = makeProblem(lv);
   }
 
   /* 1問つくる（教科・単元・レベルで出し分け） */
