@@ -91,28 +91,36 @@ function SpellCards({ state, ready, onCast }) {
   );
 }
 
-/* 先生の解説 */
-function ExplainPanel({ problem, isNum, picked, explain, explaining, teacher, onWhy, onEasier, onNext }) {
+/* 先生の解説。lost は負けたときだけ文字列が入る（ふだんは null） */
+function ExplainPanel({ problem, isNum, picked, explain, explaining, teacher, buddy, lost, onWhy, onEasier, onNext }) {
+  const dead = lost !== null;
   return (
     <>
       <div className="bt-paper">
-        <div className="bt-paper-q" style={{ textAlign: "center", fontSize: isNum ? 26 : 17 }}>{problem.q}{isNum ? " = " : <br />}<em>{problem.a}</em></div>
-        <div className="bt-paper-sub" style={{ textAlign: "center", margin: "2px 0 8px" }}>{t("btPicked", String(picked))}</div>
-        <div className="bt-explain">{explaining && !explain ? teacher + t("thinking") : String(explain).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")}</div>
+        {problem.type === "number" && isNum
+          ? <div className="bt-paper-q" style={{ fontSize: 26 }}>{problem.q} = <em>{problem.a}</em></div>
+          : <><div className="bt-paper-q" style={{ fontSize: String(problem.q).length > 40 ? 16 : 18 }}>{problem.q}</div><div className="bt-paper-a"><span>{t("btAnswer")}</span><em>{problem.a}</em></div></>}
+        <div className="bt-paper-sub">{t("btPicked", String(picked))}</div>
+        <div className="bt-line" />
+        {dead
+          ? <div className="bt-explain bt-lost"><div className={"bt-buddy" + (buddy.type === Sprite ? " sp" : "")}>{buddy}</div>{t("btCheer")}{lost && <small>{lost}</small>}</div>
+          : <div className="bt-explain">{explaining && !explain ? teacher + t("thinking") : String(explain).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")}</div>}
       </div>
-      <div className="bt-grid" style={{ marginTop: 8 }}>
-        <button className="rino-btn bt-ans" style={{ height: 52, fontSize: 16 }} onClick={onWhy}>{t("why")}</button>
-        <button className="rino-btn bt-ans" style={{ height: 52, fontSize: 16 }} onClick={onEasier}>{t("easier")}</button>
+      <div className={"bt-foot-space" + (dead ? " one" : "")} />
+      <div className="bt-fixed">
+        {!dead && <div className="bt-grid" style={{ marginBottom: 6 }}>
+          <button className="rino-btn bt-ans" style={{ height: 50, fontSize: 16 }} onClick={onWhy} disabled={explaining}>{t("why")}</button>
+          <button className="rino-btn bt-ans" style={{ height: 50, fontSize: 16 }} onClick={onEasier} disabled={explaining}>{t("easier")}</button>
+        </div>}
+        <button className="rino-btn bt-gold" style={{ width: "100%" }} onClick={onNext}>{dead ? t("retry") : t("btNext")}</button>
       </div>
-      <div style={{ height: 66 }} />
-      <div className="bt-fixed"><button className="rino-btn bt-gold" style={{ width: "100%" }} onClick={onNext}>{t("btNext")}</button></div>
     </>
   );
 }
 
 function BattleCss() {
   return <style>{`
-  .bt-root{--top:env(safe-area-inset-top, 0px);--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
+  .bt-root{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",system-ui,sans-serif;--top:env(safe-area-inset-top, 0px);--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
   .bt-root button{font-family:inherit;border:none;cursor:pointer;color:#4d3322;font-weight:900}
   .bt-stage{position:relative;flex:1 0 auto;overflow:hidden}
   .bt-bg{position:absolute;left:50%;bottom:-352px;width:124%;min-width:492px;transform:translateX(-50%)}
@@ -126,15 +134,13 @@ function BattleCss() {
   .bt-boss-hp span{background:rgba(30,24,20,.72);color:#f4e6c8;padding:0 6px;border-radius:4px;line-height:16px;text-shadow:none}
   .bt-boss-bar{position:absolute;left:17%;right:17%;top:79%;height:9%}
   .bt-boss{position:absolute;right:2px;bottom:54px;width:232px;aspect-ratio:570/494;z-index:1;transform-origin:70% 100%}
-  .bt-boss.small{width:112px;bottom:14px;right:34px}.bt-boss.mid{width:150px;bottom:44px;right:24px}
+  .bt-boss.mid{width:150px;bottom:44px;right:24px}
   .bt-boss-in{position:absolute;inset:0;transform-origin:55% 100%}
   .bt-aura{position:absolute;inset:-14% -10%;border-radius:50%;background:radial-gradient(rgba(255,205,90,.6),rgba(255,190,60,0) 68%);animation:bt-flicker 1.6s ease-in-out infinite}
   .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
-  .bt-hero.small{width:74px;bottom:14px;left:156px}.bt-hero.dead img{transform:rotate(-14deg);opacity:.8}
-  .bt-hero.dead{bottom:60px}
-  .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}.bt-hero.sp.small{left:142px;bottom:12px;width:116px}.bt-hero.sp.dead{bottom:58px}
+  .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
   .bt-hero.sp .bt-shadow{left:18%;right:42%;bottom:-2%;height:12%}.bt-hero.sp .bt-bubble{inset:-9% 26% -9% -2%}
-  .bt-sprite{width:100%;aspect-ratio:616/478;position:relative;background-repeat:no-repeat;transform-origin:40% 100%}.bt-hero.dead .bt-sprite{transform:rotate(-14deg);opacity:.8}
+  .bt-sprite{width:100%;aspect-ratio:616/478;position:relative;background-repeat:no-repeat;transform-origin:40% 100%}
   .bt-hero img{width:100%;display:block;position:relative;transform-origin:50% 100%}
   .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
   .bt-token{position:absolute;font-size:26px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}
@@ -156,7 +162,7 @@ function BattleCss() {
   .bt-mp i.on{background:radial-gradient(circle at 35% 30%,#fff0b0,#f0a020 45%,#a85a08);box-shadow:0 0 6px rgba(255,180,60,.7)}
   .bt-desk{position:relative;z-index:5;flex:0 0 auto}
   .bt-shelf{position:relative;height:84px;margin-top:-2px;background:url(${UI("desk_shelf")}) center/100% 100%;display:flex;justify-content:center;align-items:flex-end}
-  .bt-body{background:url(${UI("desk_body")}) center/100% 100%;padding:7px 20px calc(var(--bot) + 14px);min-height:240px;box-sizing:border-box}
+  .bt-body{background:url(${UI("desk_body")}) center/100% 100%;padding:7px 20px calc(var(--bot) + 8px);min-height:240px;box-sizing:border-box}
   .bt-cards{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:5px;max-width:420px;margin:0 auto}
   .bt-card{flex:1;height:112px;background:url(${UI("card")}) center/100% 100%;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
   .bt-card img{height:44px;max-width:60px;object-fit:contain;margin-bottom:auto;margin-top:2px}
@@ -182,18 +188,31 @@ function BattleCss() {
   .bt-tray{min-height:58px;border-radius:12px;background:rgba(20,10,5,.55);box-shadow:inset 0 3px 7px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.12);display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;padding:6px 8px;margin-bottom:8px}
   .bt-tiles{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
   .bt-note{font-size:13px;color:#e2cfa8}
-  .bt-input{flex:1;min-width:0;border:none;outline:none;border-radius:12px;background:rgba(20,10,5,.6);box-shadow:inset 0 3px 7px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.14);color:#f4e6c8;font:900 24px inherit;font-family:inherit;text-align:center}
+  .bt-input{flex:1;min-width:0;border:none;outline:none;border-radius:12px;background:rgba(20,10,5,.6);box-shadow:inset 0 3px 7px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.14);color:#f4e6c8;font-family:inherit;font-weight:900;font-size:26px;text-align:center;opacity:1}
+  .bt-input.ok{background:#1f5a42;color:#d4ffe9;-webkit-text-fill-color:#d4ffe9}.bt-input.ng{background:#6b1f24;color:#ffd9d6;-webkit-text-fill-color:#ffd9d6}
+  .bt-board.low{min-height:84px;margin-bottom:5px}
   .bt-input::placeholder{color:#b89f7a;font-size:17px}
-  .bt-teacher{position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:flex-end;gap:4px}
-  .bt-teacher img{width:112px;height:112px;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(0,0,0,.6))}
-  .bt-say{flex:1;margin-bottom:14px;background:#f1e2bf;color:#4d3322;border-radius:12px;padding:7px 14px 9px;font-size:17px;line-height:1.35;position:relative;box-shadow:inset 0 -3px 0 rgba(120,80,40,.25),0 4px 8px rgba(0,0,0,.45)}
-  .bt-say small{display:block;font-size:12px;color:#8a4a2c}
-  .bt-say:before{content:"";position:absolute;left:-9px;bottom:18px;border:6px solid transparent;border-right-color:#f1e2bf;border-left-width:0;border-right-width:10px}
+  .bt-class{flex:0 0 auto;height:calc(var(--top) + 206px)}
+  .bt-class .bt-bg{bottom:-420px}
+  .bt-sensei{position:absolute;left:4px;bottom:-14px;width:176px;height:176px;object-fit:contain;object-position:50% 100%;z-index:2;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));animation:rino-pop .3s ease}
+  .bt-say{position:absolute;left:180px;right:16px;bottom:78px;z-index:3;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:9px 14px 11px;font-size:18px;line-height:1.4;box-shadow:inset 0 -4px 0 rgba(120,80,40,.25),0 4px 10px rgba(0,0,0,.5);animation:rino-pop .3s ease .08s both}
+  .bt-say{white-space:pre-line}.bt-say small{display:block;font-size:13px;color:#8a4a2c}
+  .bt-say:before{content:"";position:absolute;left:-11px;top:34px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
+  .bt-class .bt-me.small{left:180px;bottom:16px;width:158px;height:50px;padding:8px 14px 0;font-size:13px}
+  .bt-lesson{flex:1 0 auto;display:flex;flex-direction:column}
+  .bt-plank{height:18px;margin-top:-2px;background:url(${UI("desk_shelf")}) center bottom/100% 84px}
+  .bt-lesson .bt-body{flex:1;display:flex;flex-direction:column;padding-top:6px}
+  .bt-lesson .bt-paper{flex:1 0 auto;animation:rino-pop .3s ease}
+  .bt-lost{text-align:center;font-size:19px!important}.bt-lost small{display:block;font-size:14px;color:#8a4a2c}
+  .bt-buddy{height:170px;margin:4px auto 8px}.bt-buddy img{height:100%}.bt-buddy.sp{width:219px;position:relative;left:20px}.bt-buddy .bt-sprite{width:100%}
+  .bt-foot-space{height:128px}.bt-foot-space.one{height:70px}
+  .bt-line{height:2px;margin:10px 0;border-radius:2px;background:rgba(120,80,40,.22)}
   .bt-paper{border-style:solid;border-width:22px 24px;border-image:url(${UI("card")}) 78 78 78 78 fill stretch;color:#4d3322;margin:0 -8px;font-size:15px}
-  .bt-paper-q{font-size:24px;font-weight:900;line-height:1.45}.bt-paper-q em{font-style:normal;color:#1f7a53;font-size:26px}
-  .bt-paper-sub{font-size:13px;color:#8a4a2c}
-  .bt-explain{min-height:128px;font-weight:700;line-height:1.7;white-space:pre-wrap;font-size:15px}
-  .bt-fixed{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:22px 20px calc(var(--bot) + 12px);background:linear-gradient(rgba(34,20,12,0),#22140c 42%)}
+  .bt-paper-q{font-size:24px;font-weight:900;line-height:1.5;text-align:center}
+  .bt-paper-a{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:4px}.bt-paper-a span{font-size:13px;background:#1f7a53;color:#fff;border-radius:6px;padding:1px 8px}.bt-paper-a em{font-style:normal;color:#1f7a53;font-size:27px;font-weight:900;line-height:1.3}.bt-paper-q em{font-style:normal;color:#1f7a53;font-size:26px}
+  .bt-paper-sub{font-size:14px;color:#8a4a2c;text-align:center;margin-top:3px}
+  .bt-explain{font-weight:800;line-height:1.75;white-space:pre-wrap;font-size:16px}
+  .bt-fixed{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:16px 20px calc(var(--bot) + 8px);background:linear-gradient(rgba(34,20,12,0),#22140c 26%)}
   @keyframes bt-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes bt-cast{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(16px) rotate(8deg)}100%{transform:none}}
   @keyframes bt-hit{0%,100%{filter:none;transform:none}8%,18%{filter:brightness(2.6);transform:translateX(10px) scale(1.08,.9)}45%{filter:none;transform:translateX(16px) scale(.94,1.05)}72%{transform:translateX(-6px) scale(1.03,.97)}}
@@ -217,8 +236,18 @@ function BattleCss() {
   `}</style>;
 }
 
+/* iPhoneの丸ゴシックは細い字しかないので、太い丸ゴシックを読み込む（読めないときは今までの字で出る） */
+function loadBattleFont() {
+  if (document.getElementById("bt-font")) return;
+  const l = document.createElement("link");
+  l.id = "bt-font"; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap";
+  document.head.appendChild(l);
+}
+
 /* 部屋をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように） */
 function preloadBattle() {
+  loadBattleFont();
   ["background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "plate",
     ...[HERO_SPRITES.myao, BOSS_SPRITES.darknumber].flatMap(s => ["idle", "attack", "hurt"].filter(k => s[k]).map(k => s[k].src))]
     .forEach(n => { new Image().src = UI(n); });

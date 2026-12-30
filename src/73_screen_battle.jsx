@@ -168,6 +168,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
 
   function submitInput() {
     if (phase !== "answer") return;
+    if (document.activeElement) document.activeElement.blur(); // キーボードを閉じる
+    setTimeout(() => window.scrollTo(0, 0), 60);               // キーボードでずれた画面を元にもどす
     if (problem.type === "number") {
       const v = parseInput(inputVal);
       if (v === null) return; // 空や記号だけのときは何もしない
@@ -208,11 +210,46 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const small = wrong && !dead && !strike;           // まちがいのときは、舞台を低くして解説に場所をゆずる
   const spellState = { level: spellLv, mp, used, helped, mode, shield, crit };
 
+  const lesson = small || deadView; // 解説と負けたときは、先生が大きく出る「見直しの場面」に切りかえる
+  const qLen = problem ? String(problem.q).length : 0;
+  const qSize = mode === "arrange" ? 18 : isNum ? (qLen > 19 ? 22 : qLen > 13 ? 26 : 34) : qLen > 34 ? 17 : 20;
+
+  if (lesson) return (
+    <div className="bt-root">
+      <BattleCss />
+      <div className="bt-stage bt-class">
+        <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
+        <div className="bt-top">
+          <button className="rino-btn bt-back" onClick={onHome}>{t("btBack")}</button>
+          <span className="bt-coin">Lv.{prog.level}<Coins size={15} color="#ffd56b" />{player.coins}</span>
+        </div>
+        <img className="bt-sensei" src={meta.teacherImg} alt="" />
+        <div className="bt-say"><small>{meta.teacher}</small>{deadView ? t("btLose") : guarded ? t("btWrongShield") : t("btWrong")}</div>
+        <div className="bt-me small">
+          <div className="bt-row"><span>{t("btHpOf", nickname)}</span><span>{hp}/{PLAYER_HP}</span></div>
+          <div className="bt-me-bar"><Gauge pct={hp / PLAYER_HP} color={hp <= TAKE_DMG ? "#e5404a" : "#5fb65a"} /></div>
+        </div>
+      </div>
+      <div className="bt-desk bt-lesson">
+        <div className="bt-plank" />
+        <div className="bt-body">
+          <ExplainPanel problem={problem} isNum={isNum} picked={picked} explain={explain} explaining={explaining} teacher={meta.teacher}
+            buddy={sprite ? <Sprite set={sprite} act="idle" /> : <img src={heroSrc} alt="" />}
+            lost={deadView ? (bossHP < BOSS_HP ? t("loseKeep") : "") : null}
+            onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
+            onEasier={() => fetchExplain(KU ? KU.easier
+                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・エレベーターの階・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")}
+            onNext={() => { if (deadView) setHp(PLAYER_HP); nextProblem(); }} />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="bt-root">
       <BattleCss />
       {/* ---- 舞台 ---- */}
-      <div className={"bt-stage" + (strike ? " shake" : "")} style={{ minHeight: small ? "calc(var(--top) + 268px)" : deadView ? "calc(var(--top) + 340px)" : mid ? "calc(var(--top) + 322px)" : "calc(var(--top) + 412px)" }}>
+      <div className={"bt-stage" + (strike ? " shake" : "")} style={{ minHeight: mid ? "calc(var(--top) + 322px)" : "calc(var(--top) + 412px)" }}>
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /><i style={{ left: "93%", top: "50.5%", animationDelay: "-1.3s" }} /></div>
         <div className="bt-top">
           <button className="rino-btn bt-back" onClick={onHome}>{t("btBack")}</button>
@@ -223,8 +260,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-boss-hp"><span>{t("bossHP")}</span><span>{bossHP}/{BOSS_HP}</span></div>
           <div className="bt-boss-bar"><Gauge pct={bossHP / BOSS_HP} color="#c8415a" delay=".56s" /></div>
         </div>
-        <div className={"bt-boss" + (small ? " small" : mid ? " mid" : "")}>
-          {!small && !mid && meta.tokens.filter(n => n.length < 3).slice(0, combo >= 2 ? 1 : 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
+        <div className={"bt-boss" + (mid ? " mid" : "")}>
+          {!mid && meta.tokens.filter(n => n.length < 3).slice(0, combo >= 2 ? 1 : 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
           <div className="bt-shadow" />
           {chance && !defeated && <div className="bt-aura" />}
           <div className="bt-boss-in" style={{ animation: defeated ? "bt-flashhit .3s ease .55s, rino-defeat 1.2s ease .75s both" : bossHit ? "bt-flashhit .3s ease .55s" : undefined }}>
@@ -233,23 +270,23 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           {right && Array.from({ length: 10 }, (_, i) => <i key={"s" + i} className="bt-spark" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${70 + (i % 3) * 26}px`, background: ["#ffd56b", "#fff", "#b9f3d3"][i % 3] }} />)}
         </div>
         {right && <div className="bt-shot" />}
-        <div className={"bt-hero" + (sprite ? " sp" : "") + (small ? " small" : mid ? " mid" : "") + (deadView ? " dead" : "")}>
+        <div className={"bt-hero" + (sprite ? " sp" : "") + (mid ? " mid" : "")}>
           <div className="bt-shadow" />
           {(shield || (guarded && strike)) && <div className={"bt-bubble" + (strike ? " pop" : "")} />}
           {crit && <div className="bt-aura" />}
           {sprite ? <Sprite set={sprite} act={right ? "attack" : "idle"} hurt={strike && !guarded} />
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
-        {combo >= 2 && !small && !mid && <div className="bt-combo" key={combo}><b>{combo}</b>{t("btCombo")}</div>}
+        {combo >= 2 && !mid && <div className="bt-combo" key={combo}><b>{combo}</b>{t("btCombo")}</div>}
         {chance && phase === "answer" && <div className="bt-flag gold" style={{ right: 14, top: "calc(var(--top) + 148px)" }}>{t("chanceLabel")}</div>}
         {pinch && phase === "answer" && <div className="bt-flag red" style={{ left: 168, bottom: 56 }}>{t("pinchLabel")}</div>}
-        {guarded && <div className="bt-flag aqua" style={strike ? { left: 20, top: "calc(var(--top) + 152px)", animation: "bt-dmg .3s ease .42s both" } : { left: 110, bottom: 104 }}>{t("btShield")}</div>}
+        {guarded && <div className="bt-flag aqua" style={{ left: 20, top: "calc(var(--top) + 152px)", animation: "bt-dmg .3s ease .42s both" }}>{t("btShield")}</div>}
         {right && <div className="bt-dmg">{dmg}</div>}
         {right && <div className="bt-ok">{t("btRight")}</div>}
-        <div className={"bt-me" + (small || deadView ? " small" : !right ? " up" : "")}>
+        <div className={"bt-me" + (!right ? " up" : "")}>
           <div className="bt-row"><span>{t("btHpOf", nickname)}</span><span>{hp}/{PLAYER_HP}</span></div>
           <div className="bt-me-bar"><Gauge pct={hp / PLAYER_HP} color={hp <= TAKE_DMG ? "#e5404a" : "#5fb65a"} delay={strike ? ".42s" : "0s"} /></div>
-          {!small && !deadView && <div className="bt-mp">MP{Array.from({ length: MP_MAX }, (_, i) => <i key={i} className={i < mp ? "on" : ""} />)}</div>}
+          <div className="bt-mp">MP{Array.from({ length: MP_MAX }, (_, i) => <i key={i} className={i < mp ? "on" : ""} />)}</div>
         </div>
       </div>
       {pinch && !defeated && !wrong && <div aria-hidden="true" className="bt-pinch" />}
@@ -258,37 +295,20 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       {/* ---- 木の台 ---- */}
       <div className="bt-desk">
         <div className="bt-shelf">
-          {small || deadView ? (
-            <div className="bt-teacher">
-              <img src={meta.teacherImg} alt="" />
-              <div className="bt-say" style={{ fontSize: deadView ? 15.5 : 17 }}><small>{meta.teacher}</small>{deadView ? t("loseCheer") : t("btWrong")}</div>
-            </div>
-          ) : right ? (
+          {right ? (
             defeated ? null : <button className="rino-btn bt-gold bt-next" onClick={nextProblem}>{t("btNext")}</button>
           ) : (
             <SpellCards state={spellState} ready={phase === "answer"} onCast={castSpell} />
           )}
         </div>
         <div className="bt-body">
-          {deadView ? (
-            <div className="bt-paper" style={{ textAlign: "center" }}>
-              <div className="bt-paper-sub">{t("btLast")}</div>
-              {problem && <div className="bt-paper-q">{problem.q}{isNum ? " = " : <br />}<em>{problem.a}</em></div>}
-              <p style={{ margin: "10px 0 14px", lineHeight: 1.8 }}>{bossHP < BOSS_HP && <>{t("loseKeep")}<br /></>}{t("btCheer")}</p>
-              <button className="rino-btn bt-gold" style={{ width: "100%" }} onClick={() => { setHp(PLAYER_HP); nextProblem(); }}>{t("retry")}</button>
-            </div>
-          ) : phase === "loading" || !problem ? (
+          {phase === "loading" || !problem ? (
             <div className="bt-board"><span style={{ fontSize: 16 }}>{t("callingProblem")}</span></div>
-          ) : small ? (
-            <ExplainPanel problem={problem} isNum={isNum} picked={picked} explain={explain} explaining={explaining} teacher={meta.teacher}
-              onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
-              onEasier={() => fetchExplain(KU ? KU.easier
-                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・エレベーターの階・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")} onNext={nextProblem} />
           ) : (
             <>
-              <div className={"bt-board" + (problem.fig || String(problem.q).length > 48 ? " tall" : "")}>
+              <div className={"bt-board" + (problem.fig || qLen > 48 ? " tall" : mode === "input" ? " low" : "")}>
                 <Figure fig={problem.fig} />
-                <div style={{ fontSize: mode === "arrange" ? 18 : isNum ? 34 : String(problem.q).length > 34 ? 17 : 20, lineHeight: isNum ? 1.2 : 1.55 }}>
+                <div style={{ fontSize: qSize, lineHeight: isNum ? 1.2 : 1.55 }}>
                   {mode === "arrange" ? t("arrangeHint") : <><MarkedText text={problem.q} mark={problem.mark} />{isNum && problem.kind !== "応用" ? " =" : ""}</>}
                 </div>
                 {hintText && phase === "answer" && <div style={{ color: "#ffd56b", fontSize: 15, marginTop: 4 }}>{hintText}</div>}
@@ -300,18 +320,18 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
                     {problem.end && <b style={{ fontSize: 22, color: "#ffd56b" }}>{problem.end}</b>}
                   </div>
                   <div className="bt-tiles">
-                    {problem.tiles.map((w, i) => <button key={i} className="rino-btn bt-tile" disabled={right || built.includes(i)} onClick={() => pickTile(i)} style={{ opacity: built.includes(i) ? .3 : 1 }}>{w}</button>)}
+                    {problem.tiles.map((w, i) => <button key={i} className="rino-btn bt-tile" disabled={phase === "result" || built.includes(i)} onClick={() => pickTile(i)} style={{ opacity: built.includes(i) ? .3 : 1 }}>{w}</button>)}
                   </div>
-                  {!right && <div style={{ display: "flex", gap: 8 }}><button className="rino-btn bt-ans" style={{ flex: "0 0 34%" }} onClick={undoTile}>{t("clearBtn")}</button><button className="rino-btn bt-gold" style={{ flex: 1 }} onClick={submitArrange}>{t("answerBtn")}</button></div>}
+                  <div style={{ display: "flex", gap: 8, visibility: phase === "result" ? "hidden" : "visible" }}><button className="rino-btn bt-ans" style={{ flex: "0 0 34%" }} onClick={undoTile}>{t("clearBtn")}</button><button className="rino-btn bt-gold" style={{ flex: 1 }} onClick={submitArrange}>{t("answerBtn")}</button></div>
                 </div>
               ) : mode === "input" ? (
                 <div>
-                  <div className="bt-note" style={{ textAlign: "center", marginBottom: 8 }}>{t(problem.type === "number" ? "inputHint" : "inputHintText")}</div>
+                  <div className="bt-note" style={{ textAlign: "center", marginBottom: 5 }}>{t(problem.type === "number" ? "inputHint" : "inputHintText")}</div>
                   <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                    {problem.type === "number" && <button className="rino-btn bt-ans" style={{ flex: "0 0 84px" }} onClick={toggleSign} disabled={right}>±</button>}
-                    <input className="bt-input" type="text" inputMode={problem.type === "number" ? "numeric" : "text"} value={inputVal} onChange={e => setInputVal(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitInput(); }} disabled={right} placeholder={t("inputPlaceholder")} />
+                    {problem.type === "number" && <button className="rino-btn bt-ans" style={{ flex: "0 0 84px" }} onClick={toggleSign} disabled={phase === "result"}>±</button>}
+                    <input className={"bt-input" + (right ? " ok" : strike ? " ng" : "")} type="text" inputMode={problem.type === "number" ? "numeric" : "text"} value={inputVal} onChange={e => setInputVal(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitInput(); }} disabled={phase === "result"} placeholder={t("inputPlaceholder")} />
                   </div>
-                  {!right && <button className="rino-btn bt-gold" style={{ width: "100%" }} onClick={submitInput}>{t("answerBtn")}</button>}
+                  <button className="rino-btn bt-gold" style={{ width: "100%", visibility: phase === "result" ? "hidden" : "visible" }} onClick={submitInput}>{t("answerBtn")}</button>
                 </div>
               ) : (
                 <div className="bt-grid">
