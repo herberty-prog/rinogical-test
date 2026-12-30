@@ -15,14 +15,14 @@ const HALL_LOCKED = [ // 3階の、まだ入れない扉（AI・お金）
 ];
 const HALL_LIGHTS = [[83, 690], [1364, 690], [86, 1256], [1361, 1256], [88, 1816], [1361, 1816], [337, 565, 1], [725, 565, 1], [1113, 565, 1]]; // 3つめが1のものは紫のランプ
 const HALL_DUST = [[230, 1180], [640, 1150], [770, 1330], [1240, 1300], [560, 1800], [940, 1760], [180, 2260], [1230, 2300]];
-/* 先生の動き。1コマ目で少し止まってから動く（止まる長さを変えて、全員がいっせいに動かないようにする） */
-const teacherSprite = (id, n, rows, step, hold, box) => ({ cols: 8, idle: { src: "hall_" + id, rows, seq: Array.from({ length: n }, (_, i) => i), ms: (i) => (i === 0 ? hold : step), box } });
+/* 先生の動き（1秒24コマ）。1コマ目で少し止まってから動く（止まる長さを変えて、全員がいっせいに動かないようにする） */
+const teacherSprite = (id, n, rows, hold, box) => ({ cols: 16, idle: { src: "hall_" + id, rows, seq: Array.from({ length: n }, (_, i) => i), ms: (i) => (i === 0 ? hold : 1000 / 24), box } });
 const HALL_TEACHERS = [
-  teacherSprite("magi", 54, 7, 125, 2600, [25.278, 14.531, 13.611, "147/249"]),
-  teacherSprite("rumi", 40, 5, 125, 1200, [53.889, 14.531, 14.167, "153/246"]),
-  teacherSprite("sora", 30, 4, 125, 4200, [81.944, 14.531, 11.389, "123/252"]),
-  teacherSprite("mils", 54, 7, 160, 700, [36.667, 37.5, 12.778, "138/222"]),
-  teacherSprite("kros", 48, 6, 125, 3400, [67.222, 37.5, 14.722, "159/222"]),
+  teacherSprite("magi", 160, 10, 1600, [25.278, 14.531, 13.611, "108/183"]),
+  teacherSprite("rumi", 118, 8, 500, [53.889, 14.531, 14.167, "112/180"]),
+  teacherSprite("sora", 90, 6, 3200, [81.944, 14.531, 11.389, "90/185"]),
+  teacherSprite("mils", 216, 14, 300, [36.667, 37.5, 12.778, "101/163"]),
+  teacherSprite("kros", 144, 9, 2400, [67.222, 37.5, 14.722, "117/163"]),
 ];
 const hallAt = ([x, y]) => ({ left: x / HALL_W * 100 + "%", top: y / HALL_H * 100 + "%" });
 const hallArea = ([l, t, r, b]) => ({ ...hallAt([l, t]), width: (r - l) / HALL_W * 100 + "%", height: (b - t) / HALL_H * 100 + "%" });
