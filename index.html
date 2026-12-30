@@ -352,14 +352,14 @@ const ASSETS = {
     darknumber: "bosses/darknumber.png", // ダーク・ナンバー（正負の数のボス）
   },
   backgrounds: {
-    adventure: "bg/adventure.png", // 全画面の背景（無ければ今までのグラデーション）
+    adventure: "bg/adventure.webp", // 全画面の背景（無ければ今までのグラデーション）
   },
   teachers: {
-    magi: "teachers/magi.png", // マギ（数学）
-    rumi: "teachers/rumi.png", // ルミ（英語）
-    sora: "teachers/sora.png", // ソラ（国語）
-    mils: "teachers/mils.png", // ミルス（理科）
-    kros: "teachers/kros.png", // クロス（社会）
+    magi: "teachers/magi.webp", // マギ（数学）
+    rumi: "teachers/rumi.webp", // ルミ（英語）
+    sora: "teachers/sora.webp", // ソラ（国語）
+    mils: "teachers/mils.webp", // ミルス（理科）
+    kros: "teachers/kros.webp", // クロス（社会）
   },
 };
 
@@ -5056,8 +5056,8 @@ function Loading({ tip }) {
 
 /* ---------- キャラ選択 ---------- */
 const CHARACTERS = [
-  { id: "myao", name: "ミャオ", accent: C.lav, desc: "ねこ耳の見習い魔導士", img: "chars/myao.png" },
-  { id: "ruu", name: "ルゥ", accent: C.mint, desc: "しっぽが自慢の魔法使い", img: "chars/ruu.png" },
+  { id: "myao", name: "ミャオ", accent: C.lav, desc: "ねこ耳の見習い魔導士", img: "chars/myao.webp" },
+  { id: "ruu", name: "ルゥ", accent: C.mint, desc: "しっぽが自慢の魔法使い", img: "chars/ruu.webp" },
 ];
 
 function CharacterSelect({ onPick }) {
@@ -5172,6 +5172,7 @@ function TeacherIcon({ src, emoji, size = 50, dim = false }) {
 /* ---------- 科目をえらぶ（Phase2 ホーム）---------- */
 function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
+  useEffect(() => { preloadBattle(); }, []); // バトルの画像を先に読み込む
   const emojis = ["➗", "🔤", "✍️", "🔬", "🌏"];
   const teacherIds = ["magi", "rumi", "sora", "mils", "kros"];
   const open = [true, true, true, true, true]; // 数学・英語・国語・理科・社会を開放
@@ -5272,7 +5273,7 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const BOSS_SPRITES = {
   darknumber: {
-    cols: 6, // box＝[左, 下, 幅]（ふだんの体の大きさに対する％）と縦横比
+    poster: "darknumber_poster", cols: 6, // box＝[左, 下, 幅]（ふだんの体の大きさに対する％）と縦横比
     idle: { src: "darknumber_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [-1.05, -1.21, 102.11, "582/506"] },
     attack: { src: "darknumber_attack", rows: 4, seq: range(0, 23), ms: (i) => (i < 4 ? 40 : i < 12 ? 36 : i < 16 ? 85 : 42), box: [-18.6, -1.21, 138.95, "792/620"] },
     hurt: { src: "darknumber_hurt", rows: 3, seq: range(0, 17), ms: (i) => (i < 5 ? 34 : i < 10 ? 100 : 48), box: [-12.63, -1.21, 127.02, "724/516"] },
@@ -5280,28 +5281,47 @@ const BOSS_SPRITES = {
 };
 const HERO_SPRITES = {
   myao: {
-    cols: 6,
+    poster: "myao_poster", cols: 6,
     idle: { src: "myao_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84 },
     attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48) },
   },
 };
+/* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
+const SHEETS = {};
+function loadSheet(name) {
+  if (SHEETS[name]) return SHEETS[name];
+  const im = new Image(), s = SHEETS[name] = { im, ok: false };
+  im.onload = () => { (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { s.ok = true; }); };
+  im.onerror = () => { delete SHEETS[name]; }; // 電波が切れたときは、次に使うときに読み直す
+  im.src = UI(name);
+  return s;
+}
+/* 1コマずつ canvas に描く（大きい画像を背景にして動かすより、iPhoneの負担が軽い） */
 function Sprite({ set, act, delay = 0, hurt }) {
-  const box = useRef(null), idleAt = useRef(0);
+  const box = useRef(null), poster = useRef(null), idleAt = useRef(0);
   useEffect(() => {
-    let cur = "idle", i = idleAt.current, last = performance.now(), raf;
+    let cur = "idle", i = idleAt.current, last = performance.now(), raf, shown = false;
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
     let done = act === "idle";
+    ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
     const draw = () => {
-      const a = set[cur], f = a.seq[i], st = box.current && box.current.style;
-      if (!st) return;
-      st.backgroundImage = `url(${UI(a.src)})`;
-      st.backgroundSize = `${set.cols * 100}% ${a.rows * 100}%`;
-      st.backgroundPosition = `${(f % set.cols) / (set.cols - 1) * 100}% ${Math.floor(f / set.cols) / (a.rows - 1) * 100}%`;
-      if (a.box) { st.position = "absolute"; st.left = a.box[0] + "%"; st.bottom = a.box[1] + "%"; st.width = a.box[2] + "%"; st.aspectRatio = a.box[3]; }
+      const a = set[cur], cv = box.current, sh = loadSheet(a.src);
+      if (!cv || !sh.ok) return;
+      const w = Math.floor(sh.im.naturalWidth / set.cols), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      if (a.box && cv.dataset.cur !== cur) { cv.style.left = a.box[0] + "%"; cv.style.bottom = a.box[1] + "%"; cv.style.width = a.box[2] + "%"; cv.style.aspectRatio = a.box[3]; }
+      cv.dataset.cur = cur;
+      const g = cv.getContext("2d");
+      g.clearRect(0, 0, w, h);
+      g.drawImage(sh.im, (f % set.cols) * w, Math.floor(f / set.cols) * h, w, h, 0, 0, w, h);
+      if (!shown) { shown = true; if (poster.current) poster.current.style.display = "none"; }
     };
     const tick = (now) => {
-      let moved = false;
-      if (!done && now >= from) { done = true; cur = act; i = 0; last = now; moved = true; }
+      let moved = !shown;
+      if (!done && now >= from) {
+        if (loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; last = now; moved = true; }
+        else if (now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
+      }
       while (now - last >= set[cur].ms(i)) {
         last += set[cur].ms(i); i++; moved = true;
         if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
@@ -5314,12 +5334,12 @@ function Sprite({ set, act, delay = 0, hurt }) {
     draw(); raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [act]);
+  const b = set.idle.box, at = b ? { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] } : undefined;
   return (
-    <>
-      <div ref={box} className="bt-sprite" style={{ animation: hurt ? "rino-sad .6s ease .4s" : undefined }} />
-      {/* 使う前に読み込んでおく（初回にちらつかないように） */}
-      {["attack", "hurt"].filter(k => set[k]).map(k => <div key={k} aria-hidden="true" style={{ position: "absolute", width: 1, height: 1, opacity: .01, backgroundImage: `url(${UI(set[k].src)})` }} />)}
-    </>
+    <div className={b ? undefined : "bt-sprite"} style={{ animation: hurt ? "rino-sad .6s ease .4s" : undefined }}>
+      <img ref={poster} src={UI(set.poster)} alt="" style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+      <canvas ref={box} style={at || { position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    </div>
   );
 }
 
@@ -5476,7 +5496,7 @@ function BattleCss() {
   .bt-lesson .bt-body{flex:1;display:flex;flex-direction:column;padding-top:6px}
   .bt-lesson .bt-paper{flex:1 0 auto;animation:rino-pop .3s ease}
   .bt-lost{text-align:center;font-size:19px!important}.bt-lost small{display:block;font-size:14px;color:#8a4a2c}
-  .bt-buddy{height:170px;margin:4px auto 8px}.bt-buddy img{height:100%}.bt-buddy.sp{width:219px;position:relative;left:20px}.bt-buddy .bt-sprite{width:100%}
+  .bt-buddy{height:170px;margin:4px auto 8px}.bt-buddy img{height:100%}.bt-buddy.sp{width:219px;position:relative;left:20px}
   .bt-foot-space{height:128px}.bt-foot-space.one{height:70px}
   .bt-line{height:2px;margin:10px 0;border-radius:2px;background:rgba(120,80,40,.22)}
   .bt-paper{border-style:solid;border-width:22px 24px;border-image:url(${UI("card")}) 78 78 78 78 fill stretch;color:#4d3322;margin:0 -8px;font-size:15px}
@@ -5517,12 +5537,20 @@ function loadBattleFont() {
   document.head.appendChild(l);
 }
 
-/* 部屋をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように） */
+/* 教科をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように）。軽いものから順に読む */
+let battlePreloaded = false;
 function preloadBattle() {
+  if (battlePreloaded) return;
+  battlePreloaded = true;
   loadBattleFont();
-  ["background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "plate",
-    ...[HERO_SPRITES.myao, BOSS_SPRITES.darknumber].flatMap(s => ["idle", "attack", "hurt"].filter(k => s[k]).map(k => s[k].src))]
-    .forEach(n => { new Image().src = UI(n); });
+  const sets = [BOSS_SPRITES.darknumber, HERO_SPRITES.myao];
+  const first = [...sets.map(s => s.poster), "background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit"];
+  const wait = first.map(n => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = UI(n); }));
+  Promise.all(wait).then(() => {
+    sets.forEach(s => loadSheet(s.idle.src));
+    ["button_ok", "button_ng", "board_tall"].forEach(n => { new Image().src = UI(n); });
+    sets.forEach(s => ["attack", "hurt"].forEach(k => { if (s[k]) loadSheet(s[k].src); }));
+  });
 }
 
 /* バトルのルール（数値と計算だけ。画面の部品は入れない）。決定は docs/game-design.md */
@@ -5647,15 +5675,20 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const strikeTimer = useRef(null);
   useEffect(() => () => { clearTimeout(winTimer.current); clearTimeout(strikeTimer.current); }, []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
+  // AIの問題は待ち時間が長いので、今の問題をといている間に、次の1問を先に用意しておく。
+  // バトルの1問目は用意できていないので、AIを使わずにすぐ出す。
+  const ahead = useRef(null);
+
   async function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
     setHelped(false); setErased([]); setHintText(""); setGuarded(false);
     const lv = prog.level;
     const rkey = subjectKey + "/" + (U || KU ? unitKey : "");
     const recent = RECENT_PROBLEMS[rkey] || (RECENT_PROBLEMS[rkey] = []);
+    const ready = ahead.current; ahead.current = null;
     let p;
     for (let i = 0; i < RECENT_TRIES; i++) {
-      p = await makeProblem(lv, i > 0); // 引き直しのときはAIを呼ばない（通信で待たせないため）
+      p = (i === 0 && ready) ? await ready : await makeProblem(lv, true); // 引き直しのときはAIを呼ばない（通信で待たせないため）
       if (p.kind === "応用" || !recent.includes(p.rid || `${p.q}|${p.a}`)) break;
     }
     // それでも直前とまったく同じなら、もう少しだけ引き直す（「立て続けに同じ問題」だけは必ず避ける）
@@ -5666,6 +5699,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     setProblem(p); setChoices(ch);
     setMode(p.ui || "choice"); setInputVal("");
     setPhase("answer");
+    if (!KU && U.genOyou && lv >= 5) ahead.current = makeProblem(lv);
   }
 
   /* 1問つくる（教科・単元・レベルで出し分け） */
@@ -5886,7 +5920,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         </div>
         <div className="bt-body">
           {phase === "loading" || !problem ? (
-            <div className="bt-board"><span style={{ fontSize: 16 }}>{t("callingProblem")}</span></div>
+            <>
+              <div className="bt-board"><span style={{ fontSize: 16 }}>{t("callingProblem")}</span></div>
+              {/* 問題が出たときに画面が上下に動かないよう、先に場所をとっておく */}
+              <div className="bt-grid" aria-hidden="true">{[0, 1, 2, 3].map(i => <div key={i} className="bt-ans off" />)}</div>
+            </>
           ) : (
             <>
               <div className={"bt-board" + (problem.fig || qLen > 48 ? " tall" : mode === "input" ? " low" : "")}>
