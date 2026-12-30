@@ -15,14 +15,18 @@ const HALL_LOCKED = [ // 3階の、まだ入れない扉（AI・お金）
 ];
 const HALL_LIGHTS = [[83, 690], [1364, 690], [86, 1256], [1361, 1256], [88, 1816], [1361, 1816], [337, 565, 1], [725, 565, 1], [1113, 565, 1]]; // 3つめが1のものは紫のランプ
 const HALL_DUST = [[230, 1180], [640, 1150], [770, 1330], [1240, 1300], [560, 1800], [940, 1760], [180, 2260], [1230, 2300]];
-/* 先生の動き（1秒24コマ）。1コマ目で少し止まってから動く（止まる長さを変えて、全員がいっせいに動かないようにする） */
-const teacherSprite = (id, n, rows, hold, box) => ({ cols: 16, idle: { src: "hall_" + id, rows, seq: Array.from({ length: n }, (_, i) => i), ms: (i) => (i === 0 ? hold : 1000 / 24), box } });
+/* 先生の動き（1秒24コマ）。行って、両はしでゆっくり止まって、戻る。だから、くり返しのつなぎ目で飛ばない。
+   hold は両はしで止まる長さ（全員がいっせいに動かないように、変えてある）。poster は、動きの画像が届くまで出しておく静止画 */
+const TEACHER_EASE = [0, 120, 90, 68, 54]; // はしに近いコマほど長く出して、ゆっくり止める（ミリ秒）
+const teacherSprite = (id, n, rows, hold, box) => ({ cols: 12, poster: "hall_" + id + "_still", idle: { src: "hall_" + id, rows, box,
+  seq: Array.from({ length: n * 2 - 2 }, (_, i) => (i < n ? i : n * 2 - 2 - i)),
+  ms: (i) => { const d = Math.min(i, Math.abs(n - 1 - i), n * 2 - 2 - i); return d === 0 ? hold : TEACHER_EASE[d] || 1000 / 24; } } });
 const HALL_TEACHERS = [
-  teacherSprite("magi", 160, 10, 1600, [25.278, 14.531, 13.611, "108/183"]),
-  teacherSprite("rumi", 118, 8, 500, [53.889, 14.531, 14.167, "112/180"]),
-  teacherSprite("sora", 90, 6, 3200, [81.944, 14.531, 11.389, "90/185"]),
-  teacherSprite("mils", 216, 14, 300, [36.667, 37.5, 12.778, "101/163"]),
-  teacherSprite("kros", 144, 9, 2400, [67.222, 37.5, 14.722, "117/163"]),
+  teacherSprite("magi", 79, 7, 900, [29.272, 15.022, 10.709, "150/293"]),
+  teacherSprite("rumi", 71, 6, 450, [57.120, 15.044, 11.351, "159/291"]),
+  teacherSprite("sora", 76, 7, 1300, [79.624, 15.045, 10.923, "153/296"]),
+  teacherSprite("mils", 101, 9, 500, [37.800, 38.364, 10.721, "170/292"]),
+  teacherSprite("kros", 58, 5, 1100, [71.331, 38.365, 10.595, "168/293"]),
 ];
 const hallAt = ([x, y]) => ({ left: x / HALL_W * 100 + "%", top: y / HALL_H * 100 + "%" });
 const hallArea = ([l, t, r, b]) => ({ ...hallAt([l, t]), width: (r - l) / HALL_W * 100 + "%", height: (b - t) / HALL_H * 100 + "%" });
@@ -32,6 +36,7 @@ function preloadHall() {
   loadBattleFont();
   const im = new Image();
   im.onload = () => HALL_TEACHERS.forEach(s => loadSheet(s.idle.src));
+  HALL_TEACHERS.forEach(s => { new Image().src = UI(s.poster); });
   im.src = UI("hall");
 }
 
