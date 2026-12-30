@@ -14,7 +14,7 @@ function Victory({ char, level, coins, nickname, learned = [], onHome }) {
         {WIN_SPARKS.map(([x, d], i) => <b key={i} className="vc-spark" style={{ left: x + "%", animationDelay: `-${d}s` }} />)}
         <h2 className="vc-title">{t("sealBroken")}</h2>
         <div className={"vc-hero" + (moves ? " sp" : "")}>
-          <div className="bt-shadow" />
+          {!moves && <div className="bt-shadow" />}
           {moves ? <Sprite set={sprite} act="win" /> : <img src={assetUrl(char?.img)} alt="" />}
         </div>
       </div>
@@ -60,8 +60,7 @@ function VictoryCss() {
   .vc-hero{position:absolute;left:50%;bottom:22px;width:216px;margin-left:-108px;z-index:2}
   .vc-hero>img{width:100%;display:block;position:relative;transform-origin:50% 100%;animation:vc-hop 1.5s ease-in-out infinite}
   @keyframes vc-hop{0%,45%,100%{transform:none}8%{transform:scale(1.05,.94)}24%{transform:translateY(-24px) scale(.98,1.03)}40%{transform:scale(1.04,.95)}}
-  .vc-hero.sp{width:330px;margin-left:-110px}
-  .vc-hero.sp .bt-shadow{left:12%;right:46%;bottom:-3%;height:12%}
+  .vc-hero.sp{width:330px;margin-left:-110px;bottom:32px}
   .bt-lesson.vc-desk{flex:0 0 auto}
   .vc-desk .bt-body{min-height:0;padding:4px 20px calc(var(--bot) + 12px)}
   .bt-lesson .vc-paper{flex:0 0 auto;text-align:center;border-width:18px 22px}

@@ -20,7 +20,7 @@ const HERO_SPRITES = {
     attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48), box: [0, 0, 100, "380/295"] },
     hurt: { src: "myao_hurt", rows: 4, seq: range(0, 18), ms: () => 44, box: [-2.75, -1.38, 71.84, "273/292"] },
     lose: { src: "myao_lose", rows: 4, seq: [...range(0, 19), ...range(1, 18).reverse()], ms: () => 125, loop: 0, box: [-4.41, -0.09, 71.58, "272/274"] },
-    win: { src: "myao_win", cols: 8, rows: 7, seq: range(0, 54), ms: (i) => (i < 26 ? 62 : i < 33 ? 110 : 150), loop: 33, box: [-3.41, -1.38, 72.11, "274/384"] },
+    win: { src: "myao_win", cols: 8, rows: 7, seq: range(0, 54), ms: (i) => (i < 26 ? 62 : i < 33 ? 110 : 150), loop: 33, box: [-2.36, -8.84, 69.87, "425/643"] }, // 足もとの影も絵に入っている
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
