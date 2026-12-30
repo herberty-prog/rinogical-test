@@ -186,6 +186,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       answer(s);
     }
   }
+  // 数字の入力：マイナスを先に押すと、カーソルが前に残って「15-」になることがある。マイナスはいつも先頭にそろえる
+  function typeNumber(v) {
+    const digits = v.replace(/[-ー－−—‐]/g, "");
+    setInputVal((digits.length < v.length ? "-" : "") + digits);
+  }
   function toggleSign() {
     setInputVal(s => (s.startsWith("-") ? s.slice(1) : "-" + s));
   }
@@ -344,7 +349,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
                   <div className="bt-note" style={{ textAlign: "center", marginBottom: 5 }}>{t(problem.type === "number" ? "inputHint" : "inputHintText")}</div>
                   <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                     {problem.type === "number" && <button className="rino-btn bt-ans" style={{ flex: "0 0 84px" }} onClick={toggleSign} disabled={phase === "result"}>±</button>}
-                    <input className={"bt-input" + (right ? " ok" : strike ? " ng" : "")} type="text" inputMode={problem.type === "number" ? "numeric" : "text"} value={inputVal} onChange={e => setInputVal(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitInput(); }} disabled={phase === "result"} placeholder={t("inputPlaceholder")} />
+                    <input className={"bt-input" + (right ? " ok" : strike ? " ng" : "")} type="text" inputMode={problem.type === "number" ? "numeric" : "text"} value={inputVal} onChange={e => (problem.type === "number" ? typeNumber : setInputVal)(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitInput(); }} disabled={phase === "result"} placeholder={t("inputPlaceholder")} />
                   </div>
                   <button className="rino-btn bt-gold" style={{ width: "100%", visibility: phase === "result" ? "hidden" : "visible" }} onClick={submitInput}>{t("answerBtn")}</button>
                 </div>
