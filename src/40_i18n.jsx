@@ -50,7 +50,11 @@ const STR = {
       { name: "理科", teacher: "ミルス先生" },
       { name: "社会", teacher: "クロス先生" },
     ],
-    comingSoon: "準備中だよ！ もうすこし まってね 🌱",
+    lockedSubjects: [ // 3階の、まだ入れない扉
+      { name: "AI", teacher: "準備中" },
+      { name: "お金", teacher: "準備中" },
+    ],
+    comingSoon: "ここは まだ 準備中。もうすこし まってね",
     backToSubjects: "← 科目にもどる",
     arrangeHint: "ことばを ならべて 文を つくろう",
     arrangeTrayHint: "下の カード を タップして ならべよう",

@@ -24,6 +24,8 @@ export default function Rinogical() {
     im.src = url;
   }, []);
 
+  useEffect(() => { preloadHall(); }, []); // ホームの広間の絵を、ロード画面の間に読み始める
+
   /* 起動時：Firebase初期化 → デバイスID取得 → データ読込（無ければ初期設定へ） */
   useEffect(() => {
     let alive = true;

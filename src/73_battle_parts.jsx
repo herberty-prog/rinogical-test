@@ -77,7 +77,7 @@ function Sprite({ set, act, delay = 0 }) {
   const b = set.idle.box, at = { position: "absolute", left: b[0] + "%", bottom: b[1] + "%", width: b[2] + "%", aspectRatio: b[3] };
   return (
     <div style={set.framed ? { position: "relative", width: "100%", aspectRatio: "616/478" } : undefined}>
-      <img ref={poster} src={UI(set.poster)} alt="" style={at} />
+      {set.poster && <img ref={poster} src={UI(set.poster)} alt="" style={at} />}
       <canvas ref={box} style={at} />
     </div>
   );
