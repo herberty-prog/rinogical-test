@@ -217,7 +217,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const heroSrc = assetUrl(char?.img);
   // 勝ち負けが近づいたら、その動きの画像を先に読んでおく
   useEffect(() => {
-    if (sprite && sprite.win && bossHP <= BOSS_HP / 2) loadSheet(sprite.win.src);
+    if (sprite && sprite.win && bossHP <= BOSS_HP / 2) loadNext(sprite, "win");
     if (sprite && sprite.lose && hp <= PLAYER_HP / 2) loadSheet(sprite.lose.src);
   }, [bossHP, hp]);
   const isNum = problem && problem.type === "number" && !problem.text;

@@ -2,7 +2,7 @@
    ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
    ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
 /* コマ送りの動き。idle はずっとくり返す（ボスは行って戻る。ミャオは最後が最初につながる）、attack と hurt は1回だけ再生して idle に戻る。
-   loop があるもの（win / lose）は、最後まで行ったら loop 番目から後ろをくり返す。
+   loop があるもの（lose / joy）は、最後まで行ったら loop 番目から後ろをくり返す。next があるもの（win）は、最後まで行ったら next の動きへ移る。
    seq は「コマ番号の並び」、ms は1コマの長さ。cols は動きごとに変えてもよい */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const BOSS_SPRITES = {
@@ -20,7 +20,9 @@ const HERO_SPRITES = {
     attack: { src: "myao_attack", rows: 6, seq: range(0, 33), ms: (i) => (i < 5 ? 34 : i < 14 ? 40 : i < 19 ? 95 : 48), box: [0, 0, 100, "380/295"] },
     hurt: { src: "myao_hurt", rows: 4, seq: range(0, 18), ms: () => 44, box: [-2.75, -1.38, 71.84, "273/292"] },
     lose: { src: "myao_lose", rows: 4, seq: [...range(0, 19), ...range(1, 18).reverse()], ms: () => 125, loop: 0, box: [-4.41, -0.09, 71.58, "272/274"] },
-    win: { src: "myao_win", cols: 8, rows: 7, seq: range(0, 54), ms: (i) => (i < 26 ? 62 : i < 33 ? 110 : 150), loop: 33, box: [-2.36, -8.84, 69.87, "425/643"] }, // 足もとの影も絵に入っている
+    win: { src: "myao_win_jump", cols: 8, rows: 8, seq: range(0, 59), ms: (i) => 1000 / (i < 9 ? 30 : 60), next: "land", box: [0.42, -8.32, 69.17, "430/595"] }, // 1回ジャンプ → land（着地）→ joy（つえをふるのをくり返す）。足もとの影も絵に入っている
+    land: { src: "myao_win_land", cols: 8, rows: 5, seq: range(0, 39), ms: () => 1000 / 60, next: "joy", box: [-0.42, -8.32, 68.02, "422/538"] },
+    joy: { src: "myao_win_wave", cols: 8, rows: 4, seq: range(0, 29), ms: () => 1000 / 30, loop: 0, box: [1.88, -8.32, 63.83, "396/525"] }, // 最後のコマが最初につながる
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
@@ -33,13 +35,18 @@ function loadSheet(name) {
   im.src = UI(name);
   return s;
 }
+/* act と、そのあとに続く動き（next）の画像をまとめて読む */
+function loadNext(set, act) {
+  for (let k = act; k && set[k]; k = set[k].next) loadSheet(set[k].src);
+}
 /* 1コマずつ canvas に描く（大きい画像を背景にして動かすより、iPhoneの負担が軽い） */
 function Sprite({ set, act, delay = 0 }) {
   const box = useRef(null), poster = useRef(null), idleAt = useRef(0);
   useEffect(() => {
     let cur = "idle", i = idleAt.current, last = performance.now(), raf, shown = false;
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
-    const stay = set[act].loop != null; // win / lose は、読み終わるまで待ってから必ず入る
+    loadNext(set, act); // 続きの動き（win → land → joy）も先に読む
+    const stay = set[act].loop != null || !!set[act].next; // win / lose は、読み終わるまで待ってから必ず入る
     let done = act === "idle";
     if (stay && loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; }
     ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
@@ -65,7 +72,10 @@ function Sprite({ set, act, delay = 0 }) {
       while (now - last >= set[cur].ms(i)) {
         last += set[cur].ms(i); i++; moved = true;
         if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
-        if (i >= set[cur].seq.length) { if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; } }
+        if (i >= set[cur].seq.length) {
+          if (set[cur].next) { if (loadSheet(set[set[cur].next].src).ok) { delete SHEETS[set[cur].src]; cur = set[cur].next; i = 0; } else i = set[cur].seq.length - 1; } // 終わった動きの画像は手放す。続きを読み終わるまでは、最後のコマで待つ
+          else if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; }
+        }
       }
       if (cur === "idle") idleAt.current = i;
       if (moved) draw();
