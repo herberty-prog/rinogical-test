@@ -277,7 +277,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-boss-bar"><Gauge pct={bossHP / BOSS_HP} color="#c8415a" delay=".56s" /></div>
         </div>
         <div className={"bt-boss" + (mid ? " mid" : "")}>
-          {!mid && meta.tokens.filter(n => n.length < 3).slice(0, combo >= 2 ? 1 : 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
+          {!mid && combo < 2 && meta.tokens.filter(n => n.length < 3).slice(0, 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
           <div className="bt-shadow" />
           {chance && !defeated && <div className="bt-aura" />}
           <div className="bt-boss-in" style={{ animation: defeated ? "bt-flashhit .3s ease .55s, rino-defeat 1.2s ease .75s both" : bossHit ? "bt-flashhit .3s ease .55s" : undefined }}>
@@ -293,7 +293,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           {sprite ? <Sprite set={sprite} act={right ? "attack" : strike && !guarded && sprite.hurt ? "hurt" : "idle"} delay={strike ? 420 : 0} />
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
-        {combo >= 2 && !mid && <div className="bt-combo" key={combo}><b>{combo}</b>{t("btCombo")}</div>}
+        {combo >= 2 && !mid && <Combo key={combo} n={combo} />}
         {chance && phase === "answer" && <div className="bt-flag gold" style={{ right: 14, top: "calc(var(--top) + 148px)" }}>{t("chanceLabel")}</div>}
         {pinch && phase === "answer" && <div className="bt-flag red" style={{ left: 168, bottom: 56 }}>{t("pinchLabel")}</div>}
         {guarded && <div className="bt-flag aqua" style={{ left: 20, top: "calc(var(--top) + 152px)", animation: "bt-dmg .3s ease .42s both" }}>{t("btShield")}</div>}

@@ -154,6 +154,18 @@ function ExplainPanel({ problem, isNum, picked, explain, explaining, teacher, bu
   );
 }
 
+/* 連続正解の表示。2 → 3 → 4以上の順に、大きく派手になる（ボスは5問でたおれるので、ふだん見えるのは4まで） */
+function Combo({ n }) {
+  const lv = Math.min(n, 4), w = t("btCombo");
+  return (
+    <div className={"bt-combo lv" + lv}>
+      {lv >= 3 && <i className="glow" />}
+      {lv >= 4 && <i className="ray" />}
+      <div className="in"><span className="n" data-t={n}>{n}</span><span className="w" data-t={w}>{w}</span></div>
+    </div>
+  );
+}
+
 function BattleCss() {
   // 時計の部分の色を、バトルの間だけ石の部屋の色にする
   useEffect(() => {
@@ -186,8 +198,18 @@ function BattleCss() {
   .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
   .bt-token{position:absolute;font-size:26px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}
   .bt-token.t0{right:78%;top:28px}.bt-token.t1{right:98%;top:4px;font-size:21px}
-  .bt-combo{position:absolute;left:118px;top:calc(var(--top) + 150px);z-index:3;background:#d9c8ee;color:#4a2f78;padding:3px 20px 4px 14px;font-size:14px;transform:rotate(-5deg);clip-path:polygon(0 8%,100% 0,94% 50%,100% 100%,0 94%,4% 50%);animation:rino-pop .35s ease}
-  .bt-combo b{font-size:28px;line-height:1;margin-right:3px}
+  .bt-combo{position:absolute;left:106px;top:calc(var(--top) + 160px);width:126px;height:70px;z-index:3;isolation:isolate;transform:rotate(-6deg);pointer-events:none}
+  .bt-combo .in{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:2px;animation:bt-combo .42s cubic-bezier(.2,1.5,.4,1) both}
+  .bt-combo span{position:relative;line-height:1;font-weight:900;color:#43200b;-webkit-text-stroke:7px #43200b;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6))}
+  .bt-combo span:after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;background:linear-gradient(#fffbe0 14%,#ffdc6a 42%,#e2901a 62%,#ffd255 86%);-webkit-background-clip:text;background-clip:text}
+  .bt-combo .n{font-size:54px}.bt-combo .w{font-size:20px;margin-bottom:8px}
+  .bt-combo .glow{position:absolute;left:46%;top:58%;width:180px;height:120px;margin:-60px -90px;z-index:-2;background:radial-gradient(closest-side,rgba(255,190,70,.6),rgba(255,150,40,0));animation:bt-flicker 1.6s ease-in-out infinite}
+  .bt-combo .ray{position:absolute;left:27%;top:58%;width:150px;height:150px;margin:-75px;z-index:-2;border-radius:50%;background:repeating-conic-gradient(rgba(255,214,110,0) 0deg,rgba(255,226,140,.75) 9deg,rgba(255,214,110,0) 18deg 30deg);-webkit-mask:radial-gradient(closest-side,#000 40%,transparent);mask:radial-gradient(closest-side,#000 40%,transparent);animation:bt-ray 14s linear infinite}
+  .bt-combo.lv3 .n{font-size:60px}
+  .bt-combo.lv4 .n{font-size:66px}.bt-combo.lv4 span{color:#5a1210;-webkit-text-stroke-color:#5a1210}
+  .bt-combo.lv4 span:after{background-image:linear-gradient(#fff6c8 12%,#ffcb45 38%,#f2641f 64%,#ffb43c 88%)}
+  @keyframes bt-combo{0%{transform:scale(2);opacity:0}55%{transform:scale(.9);opacity:1}100%{transform:none;opacity:1}}
+  @keyframes bt-ray{to{transform:rotate(360deg)}}
   .bt-flag{position:absolute;z-index:4;padding:4px 14px;border-radius:7px;font-size:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.5)}
   .bt-flag.gold{background:#e9b949;color:#3a2408}.bt-flag.red{background:#c92a35;color:#fff}.bt-flag.aqua{background:#8fd3d6;color:#17343a}
   .bt-pinch{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 34px 9px #e0232f;animation:rino-pinch2 1.8s ease-in-out infinite}
