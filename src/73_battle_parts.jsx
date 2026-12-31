@@ -24,12 +24,14 @@ const HERO_SPRITES = {
     land: { src: "myao_win_land", cols: 8, rows: 5, seq: range(0, 39), ms: () => 1000 / 60, next: "joy", box: [-0.42, -8.32, 68.02, "422/538"] },
     joy: { src: "myao_win_wave", cols: 8, rows: 4, seq: range(0, 29), ms: () => 1000 / 30, loop: 0, box: [1.88, -8.32, 63.83, "396/525"] }, // 最後のコマが最初につながる
   },
-  ruu: { // 勝ちの動きはまだない。勝利画面では still（静止画）を出す
-    poster: "ruu_poster", still: "ruu_still", cols: 6, framed: true,
-    idle: { src: "ruu_idle", cols: 10, rows: 7, seq: range(0, 68), ms: () => 1000 / 24, box: [6.16, 0.63, 63.67, "316/379"] }, // 最後のコマが最初につながる
-    attack: { src: "ruu_attack", rows: 6, seq: range(0, 32), ms: (i) => (i < 19 ? 1000 / 30 : i < 20 ? 260 : 1000 / 24), box: [6.76, 0.63, 73.45, "364/425"] }, // 0〜11 ふりかぶってふる、12〜19 ふった形で止まる、20〜 もどる
-    hurt: { src: "ruu_hurt", rows: 5, seq: range(0, 26), ms: () => 1000 / 30, box: [-2.30, 0.63, 74.76, "371/383"] },
-    lose: { src: "ruu_lose", cols: 8, rows: 8, seq: range(0, 57), ms: () => 1000 / 24, loop: 0, box: [8.20, 1.40, 55.95, "278/331"] }, // 最後のコマが最初につながる
+  ruu: {
+    poster: "ruu_poster", cols: 6, framed: true,
+    idle: { src: "ruu_idle", cols: 10, rows: 7, seq: range(0, 68), ms: () => 1000 / 24, box: [6.059, 0.500, 63.875, "317/380"] }, // 最後のコマが最初につながる
+    // 0〜14 ふりかぶってふる、15〜24 ふった形で止まる、25〜31 もどる（1秒30コマ）、32〜 ふだんの最初のコマにとけこむ（60コマ）
+    attack: { src: "ruu_attack2", cols: 8, rows: 7, seq: [...range(0, 3), ...range(5, 51)], ms: (i) => 1000 / (i < 3 || i > 30 ? 60 : 30), box: [6.260, 0.500, 73.950, "367/426"] },
+    hurt: { src: "ruu_hurt", rows: 5, seq: range(0, 26), ms: () => 1000 / 30, box: [-2.404, 0.500, 74.958, "372/384"] },
+    lose: { src: "ruu_lose", cols: 8, rows: 8, seq: range(0, 57), ms: () => 1000 / 24, loop: 0, box: [8.116, 1.289, 56.112, "278/331"] }, // 最後のコマが最初につながる
+    win: { src: "ruu_joy", cols: 8, rows: 7, seq: range(0, 55), ms: () => 1000 / 24, loop: 0, box: [2.281, -7.175, 65.167, "459/590"] }, // 今は、にこにこ笑うだけ（ジャンプの動画ができたら差しかえる）。足もとの影も絵に入っている
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
