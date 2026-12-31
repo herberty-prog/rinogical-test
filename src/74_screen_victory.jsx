@@ -15,7 +15,7 @@ function Victory({ char, level, coins, nickname, learned = [], onHome }) {
         <h2 className="vc-title">{t("sealBroken")}</h2>
         <div className={"vc-hero" + (moves ? " sp" : "")}>
           {!moves && <div className="bt-shadow" />}
-          {moves ? <Sprite set={sprite} act="win" /> : <img src={assetUrl(char?.img)} alt="" />}
+          {moves ? <Sprite set={sprite} act="win" /> : <img src={sprite?.still ? UI(sprite.still) : assetUrl(char?.img)} alt="" />}
         </div>
       </div>
       <div className="bt-desk bt-lesson vc-desk">

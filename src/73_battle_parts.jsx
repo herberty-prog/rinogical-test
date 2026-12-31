@@ -24,6 +24,13 @@ const HERO_SPRITES = {
     land: { src: "myao_win_land", cols: 8, rows: 5, seq: range(0, 39), ms: () => 1000 / 60, next: "joy", box: [-0.42, -8.32, 68.02, "422/538"] },
     joy: { src: "myao_win_wave", cols: 8, rows: 4, seq: range(0, 29), ms: () => 1000 / 30, loop: 0, box: [1.88, -8.32, 63.83, "396/525"] }, // 最後のコマが最初につながる
   },
+  ruu: { // 勝ちの動きはまだない。勝利画面では still（静止画）を出す
+    poster: "ruu_poster", still: "ruu_still", cols: 6, framed: true,
+    idle: { src: "ruu_idle", cols: 10, rows: 7, seq: range(0, 68), ms: () => 1000 / 24, box: [6.16, 0.63, 63.67, "316/379"] }, // 最後のコマが最初につながる
+    attack: { src: "ruu_attack", rows: 6, seq: range(0, 32), ms: (i) => (i < 19 ? 1000 / 30 : i < 20 ? 260 : 1000 / 24), box: [6.76, 0.63, 73.45, "364/425"] }, // 0〜11 ふりかぶってふる、12〜19 ふった形で止まる、20〜 もどる
+    hurt: { src: "ruu_hurt", rows: 5, seq: range(0, 26), ms: () => 1000 / 30, box: [-2.30, 0.63, 74.76, "371/383"] },
+    lose: { src: "ruu_lose", cols: 8, rows: 8, seq: range(0, 57), ms: () => 1000 / 24, loop: 0, box: [8.20, 1.40, 55.95, "278/331"] }, // 最後のコマが最初につながる
+  },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
 const SHEETS = {};
@@ -309,12 +316,12 @@ function loadBattleFont() {
 }
 
 /* 教科をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように）。軽いものから順に読む */
-let battlePreloaded = false;
-function preloadBattle() {
-  if (battlePreloaded) return;
-  battlePreloaded = true;
+let battlePreloaded = null; // 読んだあいぼうの id
+function preloadBattle(charId) {
+  if (battlePreloaded === charId) return;
+  battlePreloaded = charId;
   loadBattleFont();
-  const sets = [BOSS_SPRITES.darknumber, HERO_SPRITES.myao];
+  const sets = [BOSS_SPRITES.darknumber, HERO_SPRITES[charId]].filter(Boolean); // 使わないほうのあいぼうは読まない
   const first = [...sets.map(s => s.poster), "background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit"];
   const wait = first.map(n => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = UI(n); }));
   Promise.all(wait).then(() => {
