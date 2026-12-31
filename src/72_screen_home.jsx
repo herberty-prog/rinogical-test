@@ -15,18 +15,15 @@ const HALL_LOCKED = [ // 3階の、まだ入れない扉（AI・お金）
 ];
 const HALL_LIGHTS = [[83, 690], [1364, 690], [86, 1256], [1361, 1256], [88, 1816], [1361, 1816], [337, 565, 1], [725, 565, 1], [1113, 565, 1]]; // 3つめが1のものは紫のランプ
 const HALL_DUST = [[230, 1180], [640, 1150], [770, 1330], [1240, 1300], [560, 1800], [940, 1760], [180, 2260], [1230, 2300]];
-/* 先生の動き（1秒24コマ）。行って、両はしでゆっくり止まって、戻る。だから、くり返しのつなぎ目で飛ばない。
-   hold は両はしで止まる長さ（全員がいっせいに動かないように、変えてある）。poster は、動きの画像が届くまで出しておく静止画 */
-const TEACHER_EASE = [0, 120, 90, 68, 54]; // はしに近いコマほど長く出して、ゆっくり止める（ミリ秒）
-const teacherSprite = (id, n, rows, hold, box) => ({ cols: 12, poster: "hall_" + id + "_still", idle: { src: "hall_" + id, rows, box,
-  seq: Array.from({ length: n * 2 - 2 }, (_, i) => (i < n ? i : n * 2 - 2 - i)),
-  ms: (i) => { const d = Math.min(i, Math.abs(n - 1 - i), n * 2 - 2 - i); return d === 0 ? hold : TEACHER_EASE[d] || 1000 / 24; } } });
+/* 先生の動き（1秒24コマ・n コマ）。前にだけ進み、最後のコマが最初のコマにつながる。動いている途中どうしでつないであるので、逆再生や止まる時間を足さない（足すと、くり返しのたびに止まって見える）。
+   poster は、動きの画像が届くまで出しておく静止画 */
+const teacherSprite = (id, n, rows, box) => ({ cols: 12, poster: "hall_" + id + "_loop_still", idle: { src: "hall_" + id + "_loop", rows, box, seq: Array.from({ length: n }, (_, i) => i), ms: () => 1000 / 24 } });
 const HALL_TEACHERS = [
-  teacherSprite("magi", 79, 7, 900, [29.272, 15.022, 10.709, "150/293"]),
-  teacherSprite("rumi", 71, 6, 450, [57.120, 15.044, 11.351, "159/291"]),
-  teacherSprite("sora", 76, 7, 1300, [79.624, 15.045, 10.923, "153/296"]),
-  teacherSprite("mils", 101, 9, 500, [37.800, 38.364, 10.721, "170/292"]),
-  teacherSprite("kros", 58, 5, 1100, [71.331, 38.365, 10.595, "168/293"]),
+  teacherSprite("magi", 131, 11, [29.267, 15.016, 10.709, "150/294"]),
+  teacherSprite("rumi", 46, 4, [57.120, 15.044, 11.280, "158/291"]),
+  teacherSprite("sora", 158, 14, [79.436, 15.022, 11.137, "156/296"]),
+  teacherSprite("mils", 82, 7, [37.800, 38.364, 10.721, "170/292"]),
+  teacherSprite("kros", 65, 6, [71.469, 38.377, 10.469, "166/291"]),
 ];
 const hallAt = ([x, y]) => ({ left: x / HALL_W * 100 + "%", top: y / HALL_H * 100 + "%" });
 const hallArea = ([l, t, r, b]) => ({ ...hallAt([l, t]), width: (r - l) / HALL_W * 100 + "%", height: (b - t) / HALL_H * 100 + "%" });
