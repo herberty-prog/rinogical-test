@@ -31,7 +31,9 @@ const HERO_SPRITES = {
     attack: { src: "ruu_attack2", cols: 8, rows: 7, seq: [...range(0, 3), ...range(5, 51)], ms: (i) => 1000 / (i < 3 || i > 30 ? 60 : 30), box: [6.260, 0.500, 73.950, "367/426"] },
     hurt: { src: "ruu_hurt", rows: 5, seq: range(0, 26), ms: () => 1000 / 30, box: [-2.404, 0.500, 74.958, "372/384"] },
     lose: { src: "ruu_lose", cols: 8, rows: 8, seq: range(0, 57), ms: () => 1000 / 24, loop: 0, box: [8.116, 1.289, 56.112, "278/331"] }, // 最後のコマが最初につながる
-    win: { src: "ruu_joy", cols: 8, rows: 7, seq: range(0, 55), ms: () => 1000 / 24, loop: 0, box: [2.281, -7.175, 65.167, "459/590"] }, // 今は、にこにこ笑うだけ（ジャンプの動画ができたら差しかえる）。足もとの影も絵に入っている
+    win: { src: "ruu_win_jump", cols: 8, rows: 8, seq: range(0, 60), ms: () => 1000 / 60, next: "land", box: [2.689, -7.175, 67.414, "409/600"] }, // 1回ジャンプ → land（着地）→ joy（つえを大きくふるのをくり返す）。足もとの影も絵に入っている
+    land: { src: "ruu_win_land", cols: 8, rows: 6, seq: range(0, 47), ms: () => 1000 / 60, next: "joy", box: [2.485, -7.175, 67.822, "412/506"] },
+    joy: { src: "ruu_win_wave", cols: 8, rows: 7, seq: range(0, 53), ms: () => 1000 / 30, loop: 0, box: [3.915, -6.912, 63.941, "388/505"] }, // 最後のコマが最初につながる
   },
 };
 /* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
