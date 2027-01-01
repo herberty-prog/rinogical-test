@@ -164,6 +164,11 @@ const SHAKAI_UNITS = {
     gen: (lv) => genTableProblem(SHOCHIIKI_DATA, lv), explain: SHOCHIIKI_EXPLAIN_SYSTEM, localExplain: localExplainShochiiki,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治的な意見は言わないで。",
   },
+  africa: {
+    name: "アフリカ州", bossName: "デザート・ライオン", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
+    gen: (lv) => genTableProblem(AFRICA_DATA, lv), explain: AFRICA_EXPLAIN_SYSTEM, localExplain: localExplainAfrica,
+    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
+  },
   kitaamerica: {
     name: "北アメリカ州", bossName: "トルネード・バイソン", tokens: ["五大湖", "小麦", "綿花", "ICT", "$", "竜巻", "牛", "湖"],
     gen: (lv) => genTableProblem(KITAAMERICA_DATA, lv), explain: KITAAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainKitaamerica,
@@ -200,7 +205,7 @@ const SHAKAI_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、江戸幕府より後の話には立ち入らないで。",
   },
 };
-const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "kitaamerica", "minamiamerica", "oceania", "kodai", "chusei", "muromachi", "sengoku"];
+const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "africa", "kitaamerica", "minamiamerica", "oceania", "kodai", "chusei", "muromachi", "sengoku"];
 
 /* 試練の間（単元選択）の一覧。全教科が「科目→試練の間→バトル」（2026-11-21 フェーズ5-0〜）。
    units は単元の表（数学は MATH_UNITS）、keys は部屋の並び順、roomsKey は 40_i18n.jsx の部屋名リストのキー。 */
