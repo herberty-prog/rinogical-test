@@ -982,14 +982,6 @@ const EXPLAIN_SYSTEM =
   "正負の数の単元。答えそのものより『考え方のステップ』を伝える。絵文字は1〜2個までOK。" +
   "毎回みじかく。長く書きすぎない。";
 
-/* 正負の数・文字式・方程式の「応用」（Lv5以降、AIが文章題をつくる）。
-   2026-11-21〜：AIには問題文と式だけを書かせ、答えはアプリが計算する（37_math_oyou_ai.jsx の genOyouV）。
-   以前はAIの答えをそのまま使っていたが、AIの計算まちがいで「正しく答えたのに不正解」になるおそれがあったため。
-   sys＝指示文、allowed＝使ってよい式の種類（正負の数は expr、文字式は subst、方程式は eq） */
-async function genOyou(level, sys = OYOU_SEIFU_SYS, allowed = ["expr"]) {
-  return genOyouV(level, sys, allowed);
-}
-
 /* ローカル解説フォールバック */
 function localExplain(p) {
   return [
@@ -4052,7 +4044,7 @@ function genStd_moji(level) {
   return { q: `${p} = ${pv}, ${r} = ${rv} のとき　${term(k1, p, true)}${term(k2, r, false)} の値`, a: k1 * pv + k2 * rv, kind: "標準" };
 }
 
-/* AIの応用問題の指示は 37_math_oyou_ai.jsx の OYOU_MOJI_SYS（答えはアプリが計算する） */
+/* 応用（文章題）は 37_math_oyou.jsx の OYOU_BUN.moji */
 
 /* AI解説（文字式・代入用）。先生は数学共通の「マギ先生」 */
 const EXPLAIN_MOJI =
@@ -4411,7 +4403,7 @@ function genStd_houtei(level) {
   return { q: `${n}${term(-k, "x", false)} = ${c} を解くと、x`, a: sol, kind: "標準" };
 }
 
-/* AIの応用問題の指示は 37_math_oyou_ai.jsx の OYOU_HOUTEI_SYS（答えはアプリが計算する） */
+/* 応用（文章題）は 37_math_oyou.jsx の OYOU_BUN.houtei */
 
 /* AI解説（方程式用）。先生は数学共通の「マギ先生」 */
 const EXPLAIN_HOUTEI =
@@ -4536,15 +4528,115 @@ const EXPLAIN_KUKAN =
   "単元は空間図形（立体の面・辺・頂点、回転体、投影図、柱・錐・球の体積と表面積）。公式は「底面積×高さ（錐は×1/3）」のように言葉で示し、円周率πはそのまま残して答えることを伝える。" +
   "三平方の定理（中3）など中1で習わない考え方には立ち入らない。絵文字は1〜2個までOK。毎回みじかく。";
 
-/* ================= 数学：フェーズ5の単元の「応用」（AIが文章題をつくる）=================
-   比例と反比例・平面図形・空間図形・データの活用の Lv5 以降で、半分の確率で出す（バトル側の決まり）。
-   ・AIには「問題文」と「計算の材料（v）」だけを作らせ、答えはアプリが v から計算する。
-     AIは計算をまちがえることがあるので、AIの答えはそもそも受け取らない。
-   ・v の数が問題文の中にちゃんと書かれているかも確かめる（文と材料が食いちがう問題をはじく）。
-   ・答えが整数（またはπの整数倍、小数第2位まで）にならない材料、範囲外の数はすべて不合格にして、
-     バトル側でふつうの標準問題に切りかえる（throw すると genFromPool にもどる）。
-   ・tools/verify.mjs の expectFromV と同じ計算。どちらかを変えたらもう片方も合わせる。
-   ・正負の数・文字式・方程式の応用も、下の mathEval / solveLinear で同じ考え方（AIは式だけ、答えはアプリ）にしてある。 */
+/* ================= 数学の「応用」（Lv5以降の文章題）=================
+   文章は手書き、数だけをその場で決める。q（問題文）・a（答え）・v（検算用の式）・why（考え方）をいつも一緒に作る。
+   2027-01-01 まではAIに文章と式を書かせていたが、話と式が合わない問題（ビルの階など）が出たためやめた。
+   ・0にあたる階がない「ビルの階」のように、数直線とずれる場面は使わない。
+   ・neg：答えが負の数でも自然な問題（ダミーに符号ちがいを入れる）。choices があれば、それを使う。 */
+const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
+const notEq = (f, x) => { let n; do n = f(); while (n === x); return n; };
+function diffs4() { // 差が4つ。合計が4でわり切れる
+  for (;;) { const d = [nz(-9, 9), nz(-9, 9), nz(-9, 9), nz(-9, 9)]; if (d.reduce((s, x) => s + x, 0) % 4 === 0) return d; }
+}
+const fanPair = () => { const deg = pickOne([45, 60, 90, 120]); return [deg, { 45: 4, 60: 6, 90: 2, 120: 3 }[deg]]; }; // 中心角と、半径をその倍数にすれば弧も面積も整数になる数
+const expr = (e) => ({ t: "expr", expr: e }), eqn = (e) => ({ t: "eq", eq: e }), sub = (e, k, x) => ({ t: "subst", expr: e, vars: { [k]: x } });
+
+const OYOU_BUN = {
+  seifu: [
+    () => { const m = -rint(1, 8), u = rint(4, 12), d = rint(3, 14); return { q: `朝の気温は${m}℃で、昼までに${u}℃上がり、そこから夜までに${d}℃下がった。夜の気温は何℃？`, a: m + u - d, neg: true, v: expr(`${m}+${u}-${d}`), why: `上がるのは＋、下がるのは−。${m}+${u}-${d} を計算するよ。` }; },
+    () => { const b = rint(5, 8) * 10, d = diffs4(), s = d.reduce((x, y) => x + y, 0); return { q: `4人のテストの得点を、${b}点との差で表すと、${d.map(x => sgn(x) + "点").join("、")}。4人の平均点は何点？`, a: b + s / 4, choices: choices4(b + s / 4, [b - s / 4, b + s, b + s / 4 + 2, b + s / 4 - 2, b + s / 4 + 1, b + s / 4 - 1].filter(x => x > 0 && x <= 100 && x !== b + s / 4)), v: expr(`${b}+(${d.map(fmt).join("+")})÷4`), why: `差の合計は${s}点。4でわって差の平均を出し、${b}点にたすよ。` }; },
+    () => { const h = rint(1, 9), l = -rint(2, 12); return { q: `ある日の最高気温は${h}℃、最低気温は${l}℃だった。最高気温は、最低気温より何℃高い？`, a: h - l, v: expr(`${h}-(${l})`), why: `高いほうから低いほうをひく。${h}-(${l}) は ${h}+${-l} と同じだよ。` }; },
+    () => { const w = rint(2, 5), l = rint(1, 4), m = rint(2, 6), n = rint(2, 7); return { q: `勝つと${w}点もらえ、負けると${l}点ひかれるゲームをした。0点から始めて${m}回勝ち、${n}回負けた。今は何点？`, a: w * m - l * n, neg: true, v: expr(`${w}×${m}+(-${l})×${n}`), why: `勝った分は ${w}×${m}、負けた分は (-${l})×${n}。この2つをたすよ。` }; },
+    () => { const a = rint(2, 9) * 10, b = notEq(() => rint(2, 9) * 10, a); return { q: `家を0mとし、東の方向を正の数で表す。家から東へ${a}m進み、そこから西へ${b}m進んだ。今いる場所は何m？`, a: a - b, neg: true, v: expr(`${a}+(-${b})`), why: `東へ進むのは＋、西へ進むのは−。${a}-${b} を計算するよ。` }; },
+    () => { const k = rint(2, 5), t = rint(2, 8); return { q: `水そうの水面が、毎分${k}cmずつ下がっている。今の水面の高さを0cmとすると、${t}分前の高さは何cm？`, a: k * t, neg: true, v: expr(`(-${k})×(-${t})`), why: `下がるのは -${k}、${t}分前は -${t}。(-${k})×(-${t}) で、今より高かったと分かるよ。` }; },
+    () => { const h = rint(5, 30), d = rint(3, 20); return { q: `海面から${h}mの高さに鳥がいて、その真下の、海面から${d}mの深さに魚がいる。鳥と魚は何mはなれている？`, a: h + d, v: expr(`${h}-(-${d})`), why: `海面を0mとすると、鳥は+${h}m、魚は-${d}m。${h}-(-${d}) で求めるよ。` }; },
+    () => { const b = rint(20, 40), d = [nz(-6, 6), nz(-6, 6), nz(-6, 6)]; return { q: `月曜に本が${b}冊売れた。前の日との差は、火曜が${sgn(d[0])}冊、水曜が${sgn(d[1])}冊、木曜が${sgn(d[2])}冊。木曜は何冊売れた？`, a: b + d[0] + d[1] + d[2], v: expr(`${b}+${d.map(fmt).join("+")}`), why: `前の日との差だから、月曜の${b}冊に3日分の差を順番にたすよ。` }; },
+    () => { const g = rint(5, 25), k = rint(2, 8); return { q: `気温は、1km高くなるごとに6℃ずつ下がるとする。地上の気温が${g}℃のとき、地上から${k}kmの高さの気温は何℃？`, a: g - 6 * k, neg: true, v: expr(`${g}+(-6)×${k}`), why: `${k}km高くなると、6×${k}＝${6 * k}℃下がる。${g}-${6 * k} を計算するよ。` }; },
+    () => { const s = -rint(1, 9), r = rint(3, 12), l = rint(3, 12); return { q: `数直線の上で、${s}の点から右に${r}進み、そこから左に${l}進んだ。着いた点が表す数は？`, a: s + r - l, neg: true, v: expr(`${s}+${r}-${l}`), why: `右に進むのは＋、左に進むのは−。${s}+${r}-${l} を計算するよ。` }; },
+  ],
+  moji: [
+    () => { const p = rint(10, 18) * 10, d = rint(9, 16) * 10, x = rint(2, 7); return { q: `1個${p}円のパンをx個と、${d}円のジュースを1本買う。x=${x}のとき、代金は何円？`, a: p * x + d, v: sub(`${p}x+${d}`, "x", x), why: `代金は (${p}x+${d}) 円。x に ${x} を入れるよ。` }; },
+    () => { const p = rint(8, 15) * 10, x = rint(2, 6); return { q: `1本${p}円のペンをx本買い、1000円を出した。x=${x}のとき、おつりは何円？`, a: 1000 - p * x, v: sub(`1000-${p}x`, "x", x), why: `おつりは (1000-${p}x) 円。x に ${x} を入れるよ。` }; },
+    () => { const P = rint(12, 24) * 10, k = rint(8, 15), x = rint(3, 7); return { q: `${P}ページの本を、1日に${k}ページずつx日間読んだ。x=${x}のとき、残りは何ページ？`, a: P - k * x, v: sub(`${P}-${k}x`, "x", x), why: `残りは (${P}-${k}x) ページ。x に ${x} を入れるよ。` }; },
+    () => { const b = rint(5, 15), a = notEq(() => rint(3, 12), b); return { q: `縦がacm、横が${b}cmの長方形がある。a=${a}のとき、まわりの長さは何cm？`, a: 2 * (a + b), v: sub(`2(a+${b})`, "a", a), why: `縦と横が2つずつあるから 2(a+${b}) cm。a に ${a} を入れるよ。` }; },
+    () => { const g = rint(5, 25), x = rint(2, 8); return { q: `地上の気温が${g}℃のとき、地上からxkmの高さの気温は(${g}-6x)℃とする。x=${x}のとき、気温は何℃？`, a: g - 6 * x, neg: true, v: sub(`${g}-6x`, "x", x), why: `-6x は -6×${x}。先にかけ算をしてから、${g} とたすよ。` }; },
+    () => { const x = rint(4, 15); return { q: `マッチ棒で正三角形を横につなげてx個作ると、マッチ棒は(2x+1)本いる。x=${x}のとき、マッチ棒は何本いる？`, a: 2 * x + 1, v: sub("2x+1", "x", x), why: `2x は 2×${x}。それに1をたすよ。` }; },
+    () => { const s = pickOne([60, 65, 70, 75, 80]), r = rint(2, 9) * 100, x = rint(5, 12); return { q: `家から駅まで、分速${s}mでx分歩くと、残りが${r}mになった。x=${x}のとき、家から駅までは何m？`, a: s * x + r, v: sub(`${s}x+${r}`, "x", x), why: `歩いた道のりは ${s}x m。残りの ${r}m をたすよ。` }; },
+    () => { const n = rint(40, 60), k = rint(3, 4), x = rint(5, 9); return { q: `みかんが${n}個ある。x人に${k}個ずつ配る。x=${x}のとき、残りは何個？`, a: n - k * x, v: sub(`${n}-${k}x`, "x", x), why: `残りは (${n}-${k}x) 個。x に ${x} を入れるよ。` }; },
+  ],
+  houtei: [
+    () => { const x = nz(-6, 12), k = rint(2, 6), b = rint(2, 9); return { q: `ある数を${k}倍して${b}をたすと、${k * x + b}になる。ある数はいくつ？`, a: x, neg: true, v: eqn(`${k}x+${b}=${k * x + b}`), why: `ある数を x とすると ${k}x+${b}=${k * x + b}。` }; },
+    () => { const x = rint(2, 8), p = rint(8, 15) * 10, n = rint(10, 20) * 10; return { q: `1本${p}円のペンを何本かと、${n}円のノートを1冊買うと、代金は${p * x + n}円だった。ペンは何本買った？`, a: x, v: eqn(`${p}x+${n}=${p * x + n}`), why: `ペンを x 本とすると ${p}x+${n}=${p * x + n}。` }; },
+    () => { const k = rint(3, 6), r = rint(2, 9), s = rint(1, 6); return { q: `あめを何人かの子どもに配る。1人に${k}個ずつだと${r}個あまり、${k + 1}個ずつだと${s}個たりない。子どもは何人？`, a: r + s, v: eqn(`${k}x+${r}=${k + 1}x-${s}`), why: `子どもを x 人とすると、あめの数は ${k}x+${r} とも ${k + 1}x-${s} とも表せる。この2つは等しいよ。` }; },
+    () => { const k = rint(2, 3), c2 = k === 3 ? rint(13, 18) : rint(24, 30), x = rint(1, 8), c = c2 - x, f = k * c2 - x; return { q: `今、父は${f}才、子は${c}才。父の年れいが、子の年れいのちょうど${k}倍になるのは何年後？`, a: x, v: eqn(`${f}+x=${k}(${c}+x)`), why: `x 年後は、2人とも x 才ふえる。${f}+x=${k}(${c}+x) を解くよ。` }; },
+    () => { const x = rint(3, 20); return { q: `連続する3つの整数の和が${3 * x + 3}になる。いちばん小さい整数は？`, a: x, v: eqn(`x+(x+1)+(x+2)=${3 * x + 3}`), why: `いちばん小さい数を x とすると、3つの数は x、x+1、x+2 だよ。` }; },
+    () => { const x = rint(10, 40), d = rint(4, 20); return { q: `長さ${2 * x + d}cmのリボンを2本に切る。長いほうが短いほうより${d}cm長いとき、短いほうは何cm？`, a: x, v: eqn(`x+(x+${d})=${2 * x + d}`), why: `短いほうを x cm とすると、長いほうは (x+${d}) cm。合わせて ${2 * x + d}cm だよ。` }; },
+    () => { const [v1, v2, m] = pickOne([[60, 80, 3], [60, 90, 2], [50, 75, 2], [60, 75, 4]]), t0 = rint(3, 6); return { q: `弟が家を出た${t0}分後に、姉が同じ道を追いかけた。弟は分速${v1}m、姉は分速${v2}m。姉は出発して何分後に追いつく？`, a: m * t0, v: eqn(`${v2}x=${v1}(x+${t0})`), why: `姉が x 分進む間に、弟は (x+${t0}) 分進んでいる。追いつくとき、2人の道のりは等しいよ。` }; },
+    () => { const x = rint(4, 15), d = rint(2, 8); return { q: `横が縦より${d}cm長い長方形がある。まわりの長さが${2 * (2 * x + d)}cmのとき、縦は何cm？`, a: x, v: eqn(`2(x+x+${d})=${2 * (2 * x + d)}`), why: `縦を x cm とすると、横は (x+${d}) cm。まわりの長さは、縦と横の和の2倍だよ。` }; },
+    () => { const p = pickOne([120, 130, 150]), r = pickOne([40, 50, 60]), n = rint(8, 12), x = rint(2, n - 2); return { q: `1個${p}円のりんごと、1個${r}円のみかんを合わせて${n}個買うと、代金は${p * x + r * (n - x)}円だった。りんごは何個？`, a: x, v: eqn(`${p}x+${r}(${n}-x)=${p * x + r * (n - x)}`), why: `りんごを x 個とすると、みかんは (${n}-x) 個だよ。` }; },
+    () => { const x = rint(2, 10), a = rint(3, 5) * 100, d = rint(1, 2) * 100, B = rint(5, 15) * 100, A = B + d * x; return { q: `貯金が兄は${A}円、弟は${B}円ある。毎月、兄は${a}円、弟は${a + d}円ずつ貯金すると、何か月後に同じ金額になる？`, a: x, v: eqn(`${A}+${a}x=${B}+${a + d}x`), why: `x か月後の貯金は、兄が (${A}+${a}x) 円、弟が (${B}+${a + d}x) 円だよ。` }; },
+  ],
+  hirei: [
+    () => { const x1 = rint(2, 6), k = rint(2, 5) * 5, x2 = notEq(() => rint(3, 12), x1); return { q: `針金${x1}mの重さをはかると${x1 * k}gだった。同じ針金${x2}mの重さは何g？`, a: k * x2, v: { t: "hirei_y2", x1, y1: x1 * k, x2 }, why: `重さは長さに比例する。1mの重さは ${x1 * k}÷${x1}＝${k}g だよ。` }; },
+    () => { const x1 = rint(2, 6), k = rint(2, 5), x2 = notEq(() => rint(3, 12), x1); return { q: `直方体の空の水そうに一定の割合で水を入れると、${x1}分で深さが${x1 * k}cmになった。入れ始めて${x2}分後の深さは何cm？`, a: k * x2, v: { t: "hirei_y2", x1, y1: x1 * k, x2 }, why: `深さは時間に比例する。1分に ${x1 * k}÷${x1}＝${k}cm ふえるよ。` }; },
+    () => { const x1 = rint(2, 6), k = rint(10, 20), x2 = notEq(() => rint(3, 12), x1); return { q: `ガソリン${x1}Lで${x1 * k}km走る自動車がある。同じように走ると、${x2}Lでは何km走る？`, a: k * x2, v: { t: "hirei_y2", x1, y1: x1 * k, x2 }, why: `走る道のりはガソリンの量に比例する。1Lでは ${x1 * k}÷${x1}＝${k}km 走るよ。` }; },
+    () => { const n1 = pickOne([10, 20]), k = rint(2, 5), n2 = notEq(() => rint(3, 12) * 5, n1); return { q: `同じくぎ${n1}本の重さは${n1 * k}gだった。このくぎが${n2 * k}g分あるとき、くぎは何本？`, a: n2, v: { t: "hirei_y2", x1: n1 * k, y1: n1, x2: n2 * k }, why: `重さは本数に比例する。1本の重さは ${n1 * k}÷${n1}＝${k}g だよ。` }; },
+    () => { const g = rint(6, 12), m = rint(2, 5), n = notEq(() => rint(2, 5), m), k = rint(2, 6); return { q: `歯の数が${g * m}の歯車Aと、${g * n}の歯車Bがかみ合っている。Aが${n * k}回転すると、Bは何回転する？`, a: m * k, v: { t: "hanpi_y2", x1: g * m, y1: n * k, x2: g * n }, why: `かみ合って進む歯の数は同じ。${g * m}×${n * k} を ${g * n} でわるよ。` }; },
+    () => { const g = rint(1, 2), m = rint(2, 5), n = notEq(() => rint(2, 5), m), k = rint(2, 5); return { q: `${g * m}人ですると${n * k}日かかる仕事がある。どの人も1日に同じ量をするとき、${g * n}人では何日かかる？`, a: m * k, v: { t: "hanpi_y2", x1: g * m, y1: n * k, x2: g * n }, why: `日数は人数に反比例する。仕事全体は ${g * m}×${n * k}＝${g * m * n * k}人分。それを ${g * n}人でわるよ。` }; },
+    () => { const m = rint(3, 5), n = notEq(() => rint(3, 5), m), k = rint(2, 6); return { q: `家から駅まで、分速${20 * m}mで進むと${n * k}分かかる。分速${20 * n}mで進むと、何分かかる？`, a: m * k, v: { t: "hanpi_y2", x1: 20 * m, y1: n * k, x2: 20 * n }, why: `道のりが同じなら、時間は速さに反比例する。道のりは ${20 * m}×${n * k}＝${20 * m * n * k}m だよ。` }; },
+  ],
+  heimen: [
+    () => { const r = rint(3, 20); return { q: `半径${r}mの円の形をした池がある。池のまわりの長さは何m？`, pi: 2 * r, v: { t: "circ_len", r }, why: `円周は 2π×半径。2π×${r} だよ。` }; },
+    () => { const r = rint(3, 12); return { q: `直径${2 * r}cmの円の形をしたピザがある。このピザの面積は何cm²？`, pi: r * r, v: { t: "circ_area", r }, why: `半径は直径の半分で ${r}cm。面積は π×半径×半径だよ。` }; },
+    () => { const [deg, s] = fanPair(), r = s * rint(1, 4) * (s === 2 ? 2 : 1); return { q: `半径${r}cm、中心角${deg}°のおうぎ形に切った紙がある。まるい部分（弧）の長さは何cm？`, pi: 2 * r * deg / 360, v: { t: "arc", r, deg }, why: `弧の長さは、円周 2π×${r} の ${deg}/360 だよ。` }; },
+    () => { const [deg, s] = fanPair(), r = s * rint(1, 3) * (s === 2 ? 2 : 1); return { q: `半径${r}mの円の形をした花だんのうち、中心角${deg}°のおうぎ形の部分に花を植えた。花を植えた面積は何m²？`, pi: r * r * deg / 360, v: { t: "sector", r, deg }, why: `おうぎ形の面積は、円の面積 π×${r}×${r} の ${deg}/360 だよ。` }; },
+    () => { const [deg, s] = fanPair(), r = s * rint(2, 4), k = 2 * r * deg / 360; return { q: `半径${r}cmのおうぎ形のせんすを開くと、弧の長さが${piStr(k)}cmになった。中心角は何度？`, a: deg, choices: choices4(deg, shuffle([30, 45, 60, 90, 120, 135, 150, 180].filter(x => x !== deg))), v: { t: "deg_from_arc", r, k }, why: `円周は ${2 * r}πcm。弧がその何分のいくつかを考えて、360°にかけるよ。` }; },
+    () => { const [min, s] = pickOne([[10, 3], [15, 2], [20, 3]]), r = s * rint(2, 5), deg = min * 6; return { q: `長さ${r}cmの時計の長針がある。${min}分間に、長針の先が動く長さは何cm？`, pi: 2 * r * deg / 360, v: { t: "arc", r, deg }, why: `長針は60分で360°まわるから、${min}分で${deg}°。半径${r}cmの弧の長さを求めるよ。` }; },
+  ],
+  kukan: [
+    () => { const a = pickOne([10, 15, 20]), b = pickOne([20, 25, 30]), c = pickOne([10, 12, 15]); return { q: `内側の縦が${a}cm、横が${b}cm、深さが${c}cmの直方体の水そうがある。いっぱいまで入れると、水は何cm³？`, a: a * b * c, v: { t: "vol_cuboid", a, b, c }, why: `直方体の体積は、縦×横×高さ。${a}×${b}×${c} だよ。` }; },
+    () => { const r = rint(2, 5), h = rint(5, 12); return { q: `底面の直径が${2 * r}cm、高さが${h}cmの円柱の形をした缶がある。この缶の体積は何cm³？`, pi: r * r * h, v: { t: "vol_cyl", r, h }, why: `底面の半径は直径の半分で ${r}cm。体積は π×${r}×${r}×${h} だよ。` }; },
+    () => { const r = rint(2, 6), h = rint(2, 4) * 3; return { q: `底面の半径が${r}cm、高さが${h}cmの円錐の形をしたろうそくがある。このろうそくの体積は何cm³？`, pi: r * r * h / 3, v: { t: "vol_cone", r, h }, why: `円錐の体積は、同じ底面と高さの円柱の3分の1だよ。` }; },
+    () => { const s = rint(3, 10), h = rint(2, 5) * 3; return { q: `底面が1辺${s}cmの正方形で、高さが${h}cmの正四角錐の置物がある。この置物の体積は何cm³？`, a: s * s * h / 3, v: { t: "vol_pyr", base: s * s, h }, why: `底面積は ${s}×${s}。角錐の体積は、底面積×高さの3分の1だよ。` }; },
+    () => { const r = pickOne([3, 6, 9]); return { q: `直径${2 * r}cmの球の形をしたガラス玉がある。このガラス玉の体積は何cm³？`, pi: 4 * r ** 3 / 3, v: { t: "vol_sphere", r }, why: `半径は ${r}cm。球の体積は 4/3×π×半径×半径×半径だよ。` }; },
+    () => { const a = rint(3, 12); return { q: `1辺${a}cmの立方体の箱の、すべての面に色をぬる。色をぬる面積は全部で何cm²？`, a: 6 * a * a, v: { t: "surf_cube", a }, why: `立方体の面は6つ。1つの面は ${a}×${a} だよ。` }; },
+    () => { const r = rint(2, 6), h = rint(4, 12); return { q: `底面の半径が${r}cm、高さが${h}cmの円柱の積み木の、表面全体に紙をはる。紙をはる面積は何cm²？`, pi: 2 * r * r + 2 * r * h, v: { t: "surf_cyl", r, h }, why: `底面が2つと、側面が1つ。側面を開くと、横の長さが円周 2π×${r} の長方形になるよ。` }; },
+    () => { const r = rint(2, 10); return { q: `半径${r}cmの球の形をしたボールがある。このボールの表面積は何cm²？`, pi: 4 * r * r, v: { t: "surf_sphere", r }, why: `球の表面積は 4π×半径×半径だよ。` }; },
+  ],
+  data: [
+    () => { const m = rint(22, 32); let d, e; do { d = [rint(-6, 6), rint(-6, 6), rint(-6, 6), rint(-6, 6)]; e = -d.reduce((s, x) => s + x, 0); } while (Math.abs(e) > 9); const vals = [...d, e].map(x => m + x); return { q: `5人の握力をはかると、${vals.join("、")}（kg）だった。平均値は何kg？`, a: m, v: { t: "mean", vals }, why: `5つの値を全部たして、5でわるよ。` }; },
+    () => { const vals = Array.from({ length: 6 }, () => rint(12, 28)); if (Math.max(...vals) === Math.min(...vals)) vals[0] += 3; return { q: `6日間の最高気温は、${vals.join("、")}（℃）だった。分布の範囲は何℃？`, a: Math.max(...vals) - Math.min(...vals), v: { t: "range", vals }, why: `範囲は、最大値から最小値をひいた差だよ。` }; },
+    () => { const vals = Array.from({ length: 7 }, () => rint(1, 15)), s = vals.slice().sort((x, y) => x - y); return { q: `7人が1か月に読んだ本は、${vals.join("、")}（冊）だった。中央値は何冊？`, a: s[3], v: { t: "median", vals }, why: `小さい順に並べると、${s.join("、")}。まん中の4番目を見るよ。` }; },
+    () => { let s; do s = Array.from({ length: 6 }, () => rint(5, 30)).sort((x, y) => x - y); while ((s[2] + s[3]) % 2 || s[2] === s[3]); const vals = shuffle(s); return { q: `6人の通学時間は、${vals.join("、")}（分）だった。中央値は何分？`, a: (s[2] + s[3]) / 2, v: { t: "median", vals }, why: `小さい順に並べると、${s.join("、")}。まん中の2つ、${s[2]}と${s[3]}の平均だよ。` }; },
+    () => { const total = pickOne([20, 25, 40, 50]), c = total === 40 ? rint(2, 10) * 2 : rint(3, Math.floor(total / 2)); return { q: `${total}人の通学時間を調べると、10分以上20分未満の階級に${c}人いた。この階級の相対度数は？`, dec: c / total, v: { t: "rel", c, total }, why: `相対度数は、その階級の度数÷全体の度数。${c}÷${total} だよ。` }; },
+    () => { const n = pickOne([100, 200, 500]), k = n / 100 * rint(15, 45); return { q: `びんのふたを${n}回投げると、表が${k}回出た。表が出る確率は、およそいくつと考えられる？`, dec: k / n, v: { t: "prob", k, n }, why: `何回も投げたときの、表が出た割合を確率と考える。${k}÷${n} だよ。` }; },
+  ],
+};
+
+/* 1問つくる。同じ話が続かないように、単元ごとに直前の3つは出さない */
+const OYOU_LAST = {};
+function genOyouBun(unitKey) {
+  const list = OYOU_BUN[unitKey], last = OYOU_LAST[unitKey] || (OYOU_LAST[unitKey] = []);
+  const i = pickOne(list.map((_, n) => n).filter(n => !last.includes(n)));
+  last.unshift(i); last.length = Math.min(last.length, 3);
+  const { q, a, v, why, pi, dec, neg, choices } = list[i]();
+  const base = { q, v, why, kind: "応用", text: true, ui: "choice" };
+  if (pi !== undefined) return { ...base, a: piStr(pi), type: "text", choices: piChoices(pi, [pi * 2, pi + 2, Math.max(1, pi - 2), pi * 3]) };
+  if (dec !== undefined) {
+    const d = Math.round(dec * 100) / 100, r2 = (x) => Math.round(x * 100) / 100;
+    return { ...base, a: d, type: "number", choices: choices4(d, [r2(1 - d), r2(d + 0.1), r2(Math.max(0.01, d - 0.1)), r2(d + 0.2)].filter(x => x > 0 && x < 1 && x !== d)) };
+  }
+  if (choices) return { ...base, a, type: "number", choices };
+  if (neg) return { ...base, a, type: "number", choices: makeChoices(a) };
+  const step = Math.max(1, Math.round(a / 10)); // 答えが負の数にならない話なので、ダミーも正の数だけにする
+  return { ...base, a, type: "number", choices: choices4(a, [a + step, a - step, a * 2, Math.round(a / 2), a + 2 * step, a - 2 * step].filter(x => x > 0 && x !== a)) };
+}
+
+/* ================= 数学：検算用の計算（OYOU_V・oyouAnswer・mathEval・solveLinear）=================
+   もともとはAIが作った応用問題の答えを計算するファイル（ファイル名は並び順を保つためそのまま）。
+   2027-01-01 から応用（文章題）は 37_math_oyou.jsx の手書き問題に切りかえたため、AI生成の関数と指示文は外した。
+   ・OYOU_V / oyouAnswer：検算用の材料 v から答えを計算する（tools/verify.mjs の expectFromV と突き合わせて検算）。
+   ・mathEval / solveLinear / oyouFormulaAnswer：分数で正確に式を計算・1次方程式を解く（tools/verify.mjs の検算で使用）。 */
 const OYOU_V = {
   // 比例・反比例（文章題：針金の長さと重さ、水そうに水を入れる時間、歯車、作業の人数と日数 など）
   hirei_y2: { keys: ["x1", "y1", "x2"], ans: v => v.y1 / v.x1 * v.x2, form: "int" },
@@ -4592,46 +4684,8 @@ function oyouAnswer(v, allowed) {
   return { a: Math.round(a), form: spec.form };
 }
 
-/* 問題文に v の数がすべて書かれているか（「12」が「120」の一部として見つかるのは不可） */
-function oyouNumbersInText(q, v) {
-  const found = (String(q).normalize("NFKC").match(/\d+(\.\d+)?/g) || []).map(Number);
-  if (OYOU_FORMULA[v.t]) { // 式の中の数（と代入する数）が、すべて問題文に書かれているか。符号は文章で書かれることがあるので絶対値で見る
-    const nums = formulaNumbers(v.t === "eq" ? v.eq : v.expr).concat(v.t === "subst" ? Object.values(v.vars || {}).map(Math.abs) : []);
-    return nums.every(n => found.includes(n));
-  }
-  const spec = OYOU_V[v.t];
-  const nums = spec.keys.map(k => v[k]).concat(spec.list ? v[spec.list] : []);
-  // deg_from_arc の k は「6π」のように π つきで書かれる。数字の部分だけで見る
-  return nums.every(n => found.includes(n));
-}
-
-/* AIに文章題を1問つくらせる。allowed＝その単元で使ってよい v の種類 */
-async function genOyouV(level, sys, allowed) {
-  const txt = await callClaude([{ role: "user", content: `レベル${level}相当の応用問題を1問。` }], sys);
-  const obj = JSON.parse(String(txt).replace(/```json|```/g, "").trim());
-  const q = typeof obj.q === "string" ? obj.q.trim() : "";
-  if (!q || q.length > 120) throw new Error("bad q");
-  const v = obj.v || {};
-  const r = oyouAnswer(v, allowed);
-  if (!r || !oyouNumbersInText(q, v)) throw new Error("bad v");
-  if (r.form === "pi") {
-    return { q, a: piStr(r.a), type: "text", ui: "choice", choices: piChoices(r.a, [r.a * 2, r.a + 2, Math.max(1, r.a - 2), r.a * 3]),
-      kind: "応用", text: true, v };
-  }
-  if (r.form === "dec") {
-    const ch = choices4(r.a, [Math.round((1 - r.a) * 100) / 100, Math.round((r.a + 0.1) * 100) / 100, Math.round(Math.max(0.01, r.a - 0.1) * 100) / 100, Math.round((r.a + 0.2) * 100) / 100].filter(x => x > 0 && x < 1));
-    return { q, a: r.a, type: "number", ui: "choice", choices: ch, kind: "応用", text: true, v };
-  }
-  // 正負の数・文字式・方程式：答えが負の数のこともあるので、ふつうの数学のダミー（符号ちがいなど）を使う
-  if (r.form === "intneg") return { q, a: r.a, type: "number", ui: "choice", choices: makeChoices(r.a), kind: "応用", text: true, v };
-  // 文章題なので、ダミーも正の数（「−105g」のような答えはありえないので入れない）
-  const step = Math.max(1, Math.round(r.a / 10));
-  const ch = choices4(r.a, [r.a + step, r.a - step, r.a * 2, Math.round(r.a / 2), r.a + 2 * step, r.a - 2 * step].filter(x => x > 0 && x !== r.a));
-  return { q, a: r.a, type: "number", ui: "choice", choices: ch, kind: "応用", text: true, v };
-}
-
-/* ---------- 正負の数・文字式・方程式の応用（2026-11-21〜）----------
-   AIには式（expr / eq）と、代入する数（vars）を書かせ、アプリが式を計算して答えを出す。
+/* ---------- 式の計算・1次方程式の検算用（2026-11-21〜）----------
+   式（expr / eq）と代入する数（vars）から答えを計算する。
    expr：「(-3)×4+5」のような計算式 → 答え＝その値（整数）
    subst：expr に文字（x, a など）をふくむ式、vars に代入する数 → 答え＝式の値（整数）
    eq：「3x+5=20」のような1次方程式（文字は1つ）→ 答え＝解（整数）。1次でない式・解が1つに決まらない式ははじく */
@@ -4696,8 +4750,6 @@ function mathEval(src, vars = {}) {
   if (p !== tk.length) throw new Error("式のあとに余分なもの");
   return v;
 }
-/* 式の中に書かれている数（絶対値）。問題文に全部あるかを確かめるのに使う */
-function formulaNumbers(src) { return mathTokens(src).filter(t => t.k === "num").map(t => Number(t.v)); }
 const formulaVars = (src) => [...new Set(mathTokens(src).filter(t => t.k === "var").map(t => t.v))];
 
 /* 1次方程式を解く（文字は1つ）。左辺−右辺を f(x) として、f が1次（傾きが一定で0でない）なら解は −f(0)/傾き */
@@ -4735,57 +4787,6 @@ function oyouFormulaAnswer(v) {
   } catch (e) { return null; }
 }
 
-/* AIへの指示。共通の決まり＋単元ごとの材料の説明 */
-const oyouSys = (unit, types) =>
-  `あなたは中学1年生（東京書籍・${unit}）の数学問題を作る出題者です。` +
-  "身近な場面の、少し考える文章題を1問だけ作ってください。答えは書かないでください（アプリが計算します）。" +
-  "かわりに、答えを計算するための材料 v を必ずつけてください。v の数はすべて問題文の中に数字で書くこと。" +
-  "数はすべて正の数。答えが整数（または π の整数倍）になる数にすること。問題文は80文字以内。" +
-  "出力はJSONのみ。前置き・マークダウン・コードフェンス禁止。" +
-  `フォーマット: {"q":"問題文","v":{"t":"種類", ...材料}}。使える種類：${types}`;
-
-const OYOU_HIREI_SYS = oyouSys("比例と反比例",
-  "hirei_y2（yはxに比例。x1のときy1、x2のときのyを聞く。材料 x1,y1,x2）／" +
-  "hanpi_y2（yはxに反比例。x1のときy1、x2のときのyを聞く。材料 x1,y1,x2。例：歯車の歯数と回転数、人数と日数）／" +
-  "hirei_a（比例定数を聞く。材料 x,y）／hanpi_a（反比例の比例定数を聞く。材料 x,y）。" +
-  '例：{"q":"針金4mの重さが60gのとき、同じ針金7mの重さは何g？","v":{"t":"hirei_y2","x1":4,"y1":60,"x2":7}}');
-const OYOU_HEIMEN_SYS = oyouSys("平面図形・おうぎ形",
-  "circ_len（円周。材料 r）／circ_area（円の面積。材料 r）／arc（おうぎ形の弧の長さ。材料 r,deg）／" +
-  "sector（おうぎ形の面積。材料 r,deg）／deg_from_arc（弧の長さkπから中心角を聞く。材料 r,k）。" +
-  "長さ・面積は「〇πcm」の形で答える問題にする。" +
-  '例：{"q":"半径6cm、中心角120°のおうぎ形のピザの、ふちの長さ（弧の長さ）は何cm？","v":{"t":"arc","r":6,"deg":120}}');
-const OYOU_KUKAN_SYS = oyouSys("空間図形",
-  "vol_cuboid（直方体の体積。材料 a,b,c）／vol_cyl（円柱の体積。材料 r,h）／vol_cone（円錐の体積。材料 r,h）／" +
-  "vol_pyr（角錐の体積。材料 base＝底面積,h）／vol_sphere（球の体積。材料 r）／surf_cube（立方体の表面積。材料 a）／" +
-  "surf_cyl（円柱の表面積。材料 r,h）／surf_sphere（球の表面積。材料 r）。円周率をふくむ答えは「〇π」の形。" +
-  '例：{"q":"底面の半径3cm、高さ8cmの円柱の形をした缶の体積は何cm³？","v":{"t":"vol_cyl","r":3,"h":8}}');
-const OYOU_DATA_SYS = oyouSys("データの活用",
-  "mean（平均値。材料 vals＝整数の配列3〜8個。平均が整数になること）／median（中央値。材料 vals）／" +
-  "range（範囲。材料 vals）／rel（相対度数。材料 c＝度数, total＝合計。小数第2位までで割り切れること）／" +
-  "prob（多数回の実験から確率を求める。材料 k＝回数, n＝試行回数。小数第2位までで割り切れること）。" +
-  '例：{"q":"5人の握力は 24、30、27、33、21 kg。平均値は何kg？","v":{"t":"mean","vals":[24,30,27,33,21]}}');
-
-/* 正負の数・文字式・方程式の指示（32 の genOyou から使う）。oyouSys は「数はすべて正の数」なので使わず、別に書く */
-const oyouFormulaSys = (unit, what, fmt, ex) =>
-  `あなたは中学1年生（東京書籍・${unit}）の数学問題を作る出題者です。` +
-  `${what}を1問だけ作ってください。答えは書かないでください（アプリが計算します）。` +
-  "かわりに、答えを計算するための式を v に必ずつけてください。式の中の数は、すべて問題文の中に数字で書くこと。" +
-  "掛け算は ×、割り算は ÷、マイナスは - で書く。問題文は80文字以内。" +
-  "出力はJSONのみ。前置き・マークダウン・コードフェンス禁止。" +
-  `フォーマット: ${fmt}。例：${ex}`;
-const OYOU_SEIFU_SYS = oyouFormulaSys("正負の数",
-  "正負の数を使う、少し考える応用問題（気温の変化、得点の合計、基準との差など）。答えが整数になること",
-  '{"q":"問題文","v":{"t":"expr","expr":"答えを求める式"}}',
-  '{"q":"朝の気温は-3℃で、昼までに8℃上がり、夜までに6℃下がった。夜の気温は何℃？","v":{"t":"expr","expr":"-3+8-6"}}');
-const OYOU_MOJI_SYS = oyouFormulaSys("文字式／式の値",
-  "x や a に数を代入して値を求める、少し考える文章題。答えが整数になること",
-  '{"q":"問題文","v":{"t":"subst","expr":"文字をふくむ式","vars":{"文字":代入する整数}}}',
-  '{"q":"1個x円のパンを3個と、120円のジュースを買う。x=150のときの代金は何円？","v":{"t":"subst","expr":"3x+120","vars":{"x":150}}}');
-const OYOU_HOUTEI_SYS = oyouFormulaSys("1次方程式",
-  "文章から1次方程式を立てて解く文章題。求める数（解）が1つの整数になること",
-  '{"q":"問題文","v":{"t":"eq","eq":"xを使った1次方程式"}}',
-  '{"q":"ある数の3倍に5を加えると20になる。ある数はいくつ？","v":{"t":"eq","eq":"3x+5=20"}}');
-
 /* 共通：標準プールからランダムに1問選ぶ */
 const genFromPool = (pool) => ({ ...pool[rint(0, pool.length - 1)], kind: "標準" });
 /* フェーズ5の単元：用語の表を、うまく作れなかったときの予備プール（4択）にする */
@@ -4797,49 +4798,49 @@ const MATH_UNITS = {
     name: "正負の数", bossName: "ダーク・ナンバー",
     tokens: SUBJECT_META.math.tokens,
     genKihon: genKihon, pool: HYOJUN, genStd: genStd_seifu,
-    genOyou: (lv) => genOyou(lv, OYOU_SEIFU_SYS, ["expr"]),
+    genOyou: () => genOyouBun("seifu"),
     explain: EXPLAIN_SYSTEM, localExplain: localExplain,
   },
   moji: {
     name: "文字式", bossName: "シャドウ・レター",
     tokens: ["x", "a", "2x", "y", "-3", "x+1", "5", "-x"],
     genKihon: genKihon_moji, pool: MOJI, genStd: genStd_moji,
-    genOyou: (lv) => genOyou(lv, OYOU_MOJI_SYS, ["subst"]),
+    genOyou: () => genOyouBun("moji"),
     explain: EXPLAIN_MOJI, localExplain: localExplainMoji,
   },
   houtei: {
     name: "方程式", bossName: "バランス・ロード",
     tokens: ["x", "2x", "=", "+3", "-5", "x=?", "7", "-x"],
     genKihon: genKihon_houtei, pool: HOUTEI, genStd: genStd_houtei,
-    genOyou: (lv) => genOyou(lv, OYOU_HOUTEI_SYS, ["eq"]),
+    genOyou: () => genOyouBun("houtei"),
     explain: EXPLAIN_HOUTEI, localExplain: localExplainHoutei,
   },
   hirei: {
     name: "比例と反比例", bossName: "グラフ・ファントム",
     tokens: ["y=ax", "x", "y", "a", "(2,4)", "O", "y=6/x", "-x"],
     genKihon: genKihon_hirei, pool: termPool(HIREI_TERMS), genStd: genStd_hirei,
-    genOyou: (lv) => genOyouV(lv, OYOU_HIREI_SYS, ["hirei_y2", "hanpi_y2", "hirei_a", "hanpi_a"]), // 37_math_oyou_ai.jsx（答えはアプリが計算）
+    genOyou: () => genOyouBun("hirei"),
     explain: EXPLAIN_HIREI, localExplain: localExplainHirei,
   },
   heimen: {
     name: "平面図形", bossName: "コンパス・レイス",
     tokens: ["π", "⊥", "//", "弧", "弦", "90°", "r", "360°"],
     genKihon: genKihon_heimen, pool: termPool(HEIMEN_TERMS), genStd: genStd_heimen,
-    genOyou: (lv) => genOyouV(lv, OYOU_HEIMEN_SYS, ["circ_len", "circ_area", "arc", "sector", "deg_from_arc"]), // 37_math_oyou_ai.jsx（答えはアプリが計算）
+    genOyou: () => genOyouBun("heimen"),
     explain: EXPLAIN_HEIMEN, localExplain: localExplainHeimen,
   },
   kukan: {
     name: "空間図形", bossName: "ヴォイド・キューブ",
     tokens: ["cm³", "π", "1/3", "面", "辺", "r", "h", "球"],
     genKihon: genKihon_kukan, pool: termPool(KUKAN_TERMS), genStd: genStd_kukan,
-    genOyou: (lv) => genOyouV(lv, OYOU_KUKAN_SYS, ["vol_cuboid", "vol_cyl", "vol_cone", "vol_pyr", "vol_sphere", "surf_cube", "surf_cyl", "surf_sphere"]), // 37_math_oyou_ai.jsx（答えはアプリが計算）
+    genOyou: () => genOyouBun("kukan"),
     explain: EXPLAIN_KUKAN, localExplain: localExplainKukan,
   },
   data: {
     name: "データの活用", bossName: "ノイズ・ゴーレム",
     tokens: ["平均", "中央", "最頻", "範囲", "度数", "0.25", "%", "階級"],
     genKihon: genKihon_data, pool: termPool(DATA_TERMS), genStd: genStd_data,
-    genOyou: (lv) => genOyouV(lv, OYOU_DATA_SYS, ["mean", "median", "range", "rel", "prob"]), // 37_math_oyou_ai.jsx（答えはアプリが計算）
+    genOyou: () => genOyouBun("data"),
     explain: EXPLAIN_DATA, localExplain: localExplainData,
   },
 };
@@ -6535,7 +6536,7 @@ function MarkedText({ text, mark }) {
 }
 
 /* 同じ問題が続けて出ないように、教科・単元ごとに最近出た問題の目印を覚えておく（フェーズ4）。
-   アプリを開いている間はバトルをまたいで覚えている。AIの応用問題は対象外（毎回ちがうため）。 */
+   アプリを開いている間はバトルをまたいで覚えている。 */
 const RECENT_PROBLEMS = {};
 const RECENT_N = 6;      // 直近この数の問題とは重ならないようにする（2026-11-21に4→6。漢字10問の部屋で同じ字が近くに出たため）
 const RECENT_TRIES = 12; // 引き直す回数の上限（問題数が少ない単元でも止まらないように）
@@ -6582,42 +6583,36 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const strikeTimer = useRef(null);
   useEffect(() => () => { clearTimeout(winTimer.current); clearTimeout(strikeTimer.current); }, []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
-  // AIの問題は待ち時間が長いので、今の問題をといている間に、次の1問を先に用意しておく。
-  // バトルの1問目は用意できていないので、AIを使わずにすぐ出す。
-  const ahead = useRef(null);
-
-  async function nextProblem() {
+  function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
     setHelped(false); setErased([]); setHintText(""); setGuarded(false);
     const lv = prog.level;
     const rkey = subjectKey + "/" + (U || KU ? unitKey : "");
     const recent = RECENT_PROBLEMS[rkey] || (RECENT_PROBLEMS[rkey] = []);
-    const ready = ahead.current; ahead.current = null;
     let p;
     for (let i = 0; i < RECENT_TRIES; i++) {
-      p = (i === 0 && ready) ? await ready : await makeProblem(lv, true); // 引き直しのときはAIを呼ばない（通信で待たせないため）
-      if (p.kind === "応用" || !recent.includes(p.rid || `${p.q}|${p.a}`)) break;
+      p = makeProblem(lv);
+      if (!recent.includes(p.rid || `${p.q}|${p.a}`)) break;
     }
     // それでも直前とまったく同じなら、もう少しだけ引き直す（「立て続けに同じ問題」だけは必ず避ける）
-    for (let i = 0; i < 20 && p.kind !== "応用" && recent[0] === (p.rid || `${p.q}|${p.a}`); i++) p = await makeProblem(lv, true);
+    for (let i = 0; i < 20 && recent[0] === (p.rid || `${p.q}|${p.a}`); i++) p = makeProblem(lv);
     recent.unshift(p.rid || `${p.q}|${p.a}`); // rid（同じ問題の目印）があればそれで覚える
     recent.length = Math.min(recent.length, RECENT_N);
     const ch = p.choices || (p.type === "number" ? makeChoices(p.a) : []);
     setProblem(p); setChoices(ch);
     setMode(p.ui || "choice"); setInputVal("");
     setPhase("answer");
-    if (!KU && U.genOyou && lv >= 5) ahead.current = makeProblem(lv);
   }
 
   /* 1問つくる（教科・単元・レベルで出し分け） */
-  async function makeProblem(lv, noAi) {
+  function makeProblem(lv) {
     let p;
     if (KU) {
       p = KU.gen(lv);
     } else {
       const roll = Math.random();
       try {
-        if (!noAi && U.genOyou && lv >= 5 && roll < 0.5) p = await U.genOyou(lv);
+        if (U.genOyou && lv >= 5 && roll < 0.5) p = U.genOyou(lv);
         else if (lv >= 3 && roll < 0.7) p = U.genStd ? U.genStd(lv) : genFromPool(U.pool); // 標準：型＋ランダムな数
         else p = U.genKihon(lv);
       } catch { p = genFromPool(U.pool); }
@@ -6633,7 +6628,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     setExplaining(true);
     try {
       if (convo.current.length === 0) {
-        convo.current = [{ role: "user", content: `問題：${problem.q || problem.a}　正解：${problem.a}。生徒が間違えました。まずは2〜3行だけ。やさしい励ましと、答えにつながる小さなヒントを1つだけ伝えて。くわしい手順はまだ書かないで。` }];
+        const why = problem.kind === "応用" && problem.why ? `　考え方：${problem.why}（説明は必ずこの考え方に合わせる）` : "";
+        convo.current = [{ role: "user", content: `問題：${problem.q || problem.a}　正解：${problem.a}${why}。生徒が間違えました。まずは2〜3行だけ。やさしい励ましと、答えにつながる小さなヒントを1つだけ伝えて。くわしい手順はまだ書かないで。` }];
       } else if (extra) {
         convo.current.push({ role: "user", content: extra });
       }
@@ -6641,7 +6637,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       convo.current.push({ role: "assistant", content: txt });
       setExplain(txt);
     } catch {
-      setExplain(KU ? KU.localExplain(problem) : (U ? U.localExplain(problem) : localExplain(problem)));
+      if (problem.kind === "応用" && problem.why) {
+        setExplain(["ナイスチャレンジ！👏 いっしょに見直そう。", `・${problem.why}`, `・答えは ${problem.a} になるよ。`, "もう一回いける！🌟"].join("\n"));
+      } else {
+        setExplain(KU ? KU.localExplain(problem) : (U ? U.localExplain(problem) : localExplain(problem)));
+      }
     } finally { setExplaining(false); }
   }
 
@@ -6772,7 +6772,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             lost={deadView ? (bossHP < BOSS_HP ? t("loseKeep") : "") : null}
             onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
             onEasier={() => fetchExplain(KU ? KU.easier
-                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・エレベーターの階・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")}
+                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・数直線・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")}
             onNext={() => { if (deadView) setHp(PLAYER_HP); nextProblem(); }} />
         </div>
       </div>
