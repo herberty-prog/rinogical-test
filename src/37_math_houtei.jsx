@@ -52,7 +52,7 @@ function genStd_houtei(level) {
   return { q: `${n}${term(-k, "x", false)} = ${c} を解くと、x`, a: sol, kind: "標準" };
 }
 
-/* AIの応用問題の指示は 37_math_oyou_ai.jsx の OYOU_HOUTEI_SYS（答えはアプリが計算する） */
+/* 応用（文章題）は 37_math_oyou.jsx の OYOU_BUN.houtei */
 
 /* AI解説（方程式用）。先生は数学共通の「マギ先生」 */
 const EXPLAIN_HOUTEI =

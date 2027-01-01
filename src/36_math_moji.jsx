@@ -63,7 +63,7 @@ function genStd_moji(level) {
   return { q: `${p} = ${pv}, ${r} = ${rv} のとき　${term(k1, p, true)}${term(k2, r, false)} の値`, a: k1 * pv + k2 * rv, kind: "標準" };
 }
 
-/* AIの応用問題の指示は 37_math_oyou_ai.jsx の OYOU_MOJI_SYS（答えはアプリが計算する） */
+/* 応用（文章題）は 37_math_oyou.jsx の OYOU_BUN.moji */
 
 /* AI解説（文字式・代入用）。先生は数学共通の「マギ先生」 */
 const EXPLAIN_MOJI =

@@ -3,7 +3,7 @@
 中1の娘むけ・ダークファンタジー×粘土風パステルの学習アプリ。
 
 ## 現在の構成
-- **React コンポーネント群**：`src/` の72ファイル（フェーズ5で増えていく）。**これが最新の“設計図”。編集対象はここ。** ファイル名の先頭の番号が、つなぐ順番。
+- **React コンポーネント群**：`src/` の73ファイル（フェーズ5で増えていく）。**これが最新の“設計図”。編集対象はここ。** ファイル名の先頭の番号が、つなぐ順番。
 - **`index.html` は生成物**。手で編集しない（次のビルドで上書きされる）。
 - **このフォルダ内の注意**：`Rinogical.jsx` と `Rinogical.ver3`〜`ver15`、`index.ver1`〜`ver20`、`_archive/` は過去のバックアップ。**これらは読まない・触らない・変更しない。**
   - `Rinogical.jsx` は分割前の1ファイル版。記録として残してあるだけで、**もう編集しない**（編集しても index.html には反映されない）。
@@ -132,7 +132,7 @@
 
 **ステップ2：既存に配線する（ホームはロックしたまま）**
 - `35_subjects_meta.jsx` … 1行追加（ボス名・トークン・先生・解説・アイコン・絵文字）。
-- `73_screen_battle.jsx` … **3か所**。①`nextProblem` に `else if (subjectKey === "〇〇")` の枝（**これを忘れると数学の枝に落ちて `U` が null になり画面が真っ白**）②通信失敗時のローカル解説の振り分け ③「もっとかんたんに」の追加指示（**足さないと数学用の「温度計・エレベーター」の指示が飛ぶ**）。
+- `73_screen_battle.jsx` … **3か所**。①`nextProblem` に `else if (subjectKey === "〇〇")` の枝（**これを忘れると数学の枝に落ちて `U` が null になり画面が真っ白**）②通信失敗時のローカル解説の振り分け ③「もっとかんたんに」の追加指示（**足さないと数学用の「温度計・数直線」の指示が飛ぶ**）。
 - `60_app.jsx` … **3か所**。①`player` の初期値に科目を追加 ②セーブ読込の引っ越し処理の**両方の分岐**に追加（**忘れるとリロードのたびにレベルが1に戻る**）③`SubjectHome` に `on〇〇` を渡す。
 - `38_math_units.jsx`（MATH_UNITS）は**触らない**。あれは数学の単元テーブルで、教科をまたぐものではない。
 - 検証：差分を機械的に取り出して**意図した箇所以外が変わっていない**ことを確認 → 実機で**数学3単元・英語3形式・国語の回帰確認**。まだ新教科には到達できないので、これは純粋な回帰テストになる。
@@ -147,7 +147,7 @@
   - **進行中（2026-11-02〜・C方式）**：①匿名ログイン＋自動引っ越し【済・テスト版】②メール＋パスワードの登録／ログイン画面【済・テスト版。devパネル内の「アカウント（親用）」＝`AccountBox`。関数は `registerEmail`（匿名にひも付け・uid不変）/ `loginEmail`（切り替えて再起動）/ `authErrorText`】③本人がFirebaseで「匿名」「メール/パスワード」を有効化【済 2026-11-10。匿名の自動クリーンアップはオフ】④引き継ぎ（本人の端末）【済。けいのセーブを uid 側へ移し、メール登録済み】。娘はまだ未使用のため不要 ⑤ルールを `match /users/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; }` に切り替え【済 2026-11-20 22:56公開。本番 rinogical にも同日反映済み】
   - ⚠ **ルールを切り替えるのは④が終わってから。** 切り替え後は端末ID側（`users/dev-…`）が読めなくなり、引き継ぎも自動引っ越しも効かなくなる。
 
-## `src/` の中身（72ファイル・つなぐ順）
+## `src/` の中身（73ファイル・つなぐ順）
 | ファイル | 中身 |
 |---|---|
 | `00_header.jsx` | import 2行＋冒頭コメント。**import を書いてよいのはここだけ** |
@@ -163,7 +163,7 @@
 | `25_figure.jsx` | `Figure`（問題の図をSVGで出す。`fig.type`＝`sector`おうぎ形／`circle`円／`coord`座標とグラフ／`bars`ヒストグラム／`solid`立体の見取図）。`fig` が無ければ何も出さない。図は目安で、数値はラベルで示す |
 | `30_quiz_engine.jsx` | `rint` / `fmt` / `shuffle` / `makeChoices` / `pickAnswerMode` / `parseInput` ＋ 正負の数（`genKihon` / `HYOJUN`）＋ 数学の標準問題づくりの共通部品（`term` / `cst` / `nz` / `pickOne` / `piStr` / `choices4`）＋ 表から4択をつくる `genTableProblem`（理科・社会のフェーズ5）と `genStd_seifu`（型＋ランダムな数。4回に1回は `HYOJUN` から） |
 | `31_ai.jsx` | `AI_PROXY_URL` / `callClaude` |
-| `32_math_seifu_ai.jsx` | `TEACHER` / `EXPLAIN_SYSTEM` / `genOyou`（正負・文字式・方程式のAI応用。2026-11-21から `genOyouV` に任せ、答えはアプリが計算）/ `localExplain` |
+| `32_math_seifu_ai.jsx` | `TEACHER` / `EXPLAIN_SYSTEM` / `localExplain`（正負の数の先生・解説。AI応用生成の `genOyou` は 2027-01-01 に `37_math_oyou.jsx` へ移行して削除） |
 | `33_answer_check.jsx` | `normText` / `sameAns`。iPhone の ’ は ' として扱う。入力問題だけ `p.alts`（別の書き方：cannot など）も正解にする |
 | `34_english_be.jsx` | 英語be動詞ひとそろい（主語15×述語15の組み合わせ。述語は**どの主語ともつながる形容詞・場所だけ**＝名詞は単複がずれるので入れない）＋ `ENGLISH_TEACHER` / `ENGLISH_EXPLAIN_SYSTEM` |
 | `34_english_verbs.jsx` | 英語・動詞の5単元（一般動詞・can・三人称単数・現在進行形・過去形）。`EN_VERBS`（動詞の表：もとの形・s・過去・ing・目的語）/ `EN_CAN_VERBS` / 主語の表 / `genEnIppan` / `genEnCan` / `genEnSansho` / `genEnShinkou` / `genEnKako` / `enLocalExplain(key)` / `EN_〇〇_SYSTEM`。出題形式は `enForm`（be動詞と同じ割合）。ならべかえの主語は1枚の札 |
@@ -187,9 +187,10 @@
 | `35_subjects_meta.jsx` ★ | `SUBJECT_META`（教科を束ねる表。数学・英語・国語・理科・社会の5教科） |
 | `36_math_moji.jsx` | 文字式ひとそろい（`genStd_moji`＝型＋ランダムな数の標準問題を含む） |
 | `37_math_houtei.jsx` | 方程式ひとそろい（`genStd_houtei`＝解を先に決めてから式を作る標準問題を含む） |
-| `37_math_hirei.jsx` / `37_math_heimen.jsx` / `37_math_kukan.jsx` / `37_math_data.jsx` | フェーズ5の数学4単元（比例と反比例・平面図形・空間図形・データの活用）。それぞれ `genKihon_〇〇` / `genStd_〇〇` / 用語の表 `〇〇_TERMS` / `localExplain〇〇` / `EXPLAIN_〇〇`。問題は `type`・`ui`・`choices`・`fig`・`v`・`text`（小さめの文字・「=」なし）を自分で持てる。πをふくむ答えは `piStr`（30）で「36π」の形、4択は `piChoices`（kukan）。AI応用は下の `37_math_oyou_ai.jsx` |
-| `37_math_oyou_ai.jsx` | フェーズ5の数学4単元の「応用」（Lv5以降に半分の確率。2026-11-21）。`genOyouV(level, sys, allowed)`：**AIには問題文 `q` と計算の材料 `v` だけを作らせ、答えはアプリが `OYOU_V` で計算する**（AIは計算をまちがえるため、AIの答えは受け取らない）。`oyouAnswer` が「種類が単元に合うか・正の数か・答えが整数（π の整数倍／小数第2位まで）か」、`oyouNumbersInText` が「v の数が問題文に全部書かれているか」を調べ、だめなら throw してふつうの標準問題に切りかえる。指示文は `OYOU_HIREI_SYS` など。**`OYOU_V` の計算は `tools/verify.mjs` の `expectFromV` と同じにしてあり、verify が両方の答えが一致するかも確かめる**。正負の数・文字式・方程式は式の種類 `expr`（計算式）/ `subst`（文字式＋代入する数 `vars`）/ `eq`（1次方程式）で、`mathEval`（分数のまま正確に計算する式の計算。× の省略・累乗・全角数字・右上の小さな数字も読む）と `solveLinear`（1次かどうかを確かめてから解く）で答えを出す。指示文は `OYOU_SEIFU_SYS` / `OYOU_MOJI_SYS` / `OYOU_HOUTEI_SYS`。verify が、決まった式の表と、正負の数・方程式の問題（答えがわかっているもの）で `mathEval` / `solveLinear` を毎回確かめる |
-| `38_math_units.jsx` ★ | `genFromPool` / `termPool` / `MATH_UNITS` / `MATH_UNIT_KEYS`（seifu・moji・houtei・hirei・heimen・kukan・data）。各単元の `genStd` が「標準」の問題（Lv3以降）。無ければ従来どおり `pool` から |
+| `37_math_hirei.jsx` / `37_math_heimen.jsx` / `37_math_kukan.jsx` / `37_math_data.jsx` | フェーズ5の数学4単元（比例と反比例・平面図形・空間図形・データの活用）。それぞれ `genKihon_〇〇` / `genStd_〇〇` / 用語の表 `〇〇_TERMS` / `localExplain〇〇` / `EXPLAIN_〇〇`。問題は `type`・`ui`・`choices`・`fig`・`v`・`text`（小さめの文字・「=」なし）を自分で持てる。πをふくむ答えは `piStr`（30）で「36π」の形、4択は `piChoices`（kukan）。応用（文章題）は下の `37_math_oyou.jsx` |
+| `37_math_oyou.jsx` | 数学全7単元の「応用」（Lv5以降の文章題。2027-01-01〜）。`OYOU_BUN`（7単元・計55種：正負10・文字式8・方程式10・比例7・平面6・空間8・データ6）と `genOyouBun(unitKey)`（単元ごとに直前3つの型を避けて出題）。文章は手書き、数だけをその場で決め、`q`・答え（`a` / `pi` / `dec`）・検算用の式 `v`・考え方 `why` を一緒に作る。0にあたる階がない「ビルの階」のように数直線とずれる場面は使わない。`tools/verify.mjs` が `OYOU_BUN` 全種を300回ずつ `expectFromV`（`expr` / `subst` / `eq` 含む）で検算し、`genOyouBun` を単元ごとに600回 `checkProblem` に通す |
+| `37_math_oyou_ai.jsx` | 検算用の計算部品（ファイル名は並び順を保つためそのまま）。2027-01-01 に応用（文章題）を `37_math_oyou.jsx` の手書き問題へ切り替えたため、AI生成の関数（`genOyouV` / `oyouNumbersInText` / `formulaNumbers`）と指示文（`oyouSys` / `oyouFormulaSys` / `OYOU_〇〇_SYS`）は削除済み。`OYOU_V` / `oyouAnswer`（`v` から答えを計算。`tools/verify.mjs` の `expectFromV` と突き合わせて検算）と `OYOU_FORMULA` / `mathEval`（分数のまま正確に計算。× の省略・累乗・全角数字・右上の小さな数字も読む）/ `solveLinear`（1次かどうかを確かめてから解く）/ `oyouFormulaAnswer` は検算用に残している |
+| `38_math_units.jsx` ★ | `genFromPool` / `termPool` / `MATH_UNITS` / `MATH_UNIT_KEYS`（seifu・moji・houtei・hirei・heimen・kukan・data）。各単元の `genStd` が「標準」（Lv3以降。無ければ `pool` から）、`genOyou` が「応用」（Lv5以降・`genOyouBun` による手書き文章題） |
 | `39_subject_units.jsx` ★ | 数学以外の教科の単元（部屋）の表：`ENGLISH_UNITS` / `KOKUGO_UNITS` / `RIKA_UNITS` / `SHAKAI_UNITS` とそれぞれの `〇〇_UNIT_KEYS`（並び順）、全教科をまとめた `SUBJECT_ROOMS`（`units`・`keys`・`roomsKey`）。1単元＝`{ name, bossName, tokens, gen, explain, localExplain, easier }`。**34・35・38 より後でなければ壊れる**。**2026-11-21（フェーズ5-0）から全教科が「科目→試練の間→バトル」**。単元を足すときは「①その教科の `〇〇_UNITS` に1項目 ②`〇〇_UNIT_KEYS` に並べる ③`40_i18n.jsx` の部屋名リスト（`rooms` / `englishRooms` / `kokugoRooms` / `rikaRooms` / `shakaiRooms`）に1行」の3点セット。Battle・verify は `SUBJECT_ROOMS` から自動で拾う |
 | `40_i18n.jsx` | `LANG` / `STR`（辞書）/ `t()` ← ①の作業はここが中心。案内文は用途ごとに別キー（`inputHint`＝数値入力／`inputHintText`＝文字入力／`arrangeHint`＝ならべかえの見出し／`arrangeTrayHint`＝札を置く枠が空のとき）。**1本にまとめ直さないこと** |
 | `45_dev_panel.jsx` | `DEV_PANEL_ENABLED` / `PROGRESS`（＝ロードマップと同じ内容のチェックリスト。`future: true` は件数に数えない）/ `AccountBox`（親用：メール登録・ログイン）/ `DeviceTransfer`（セーブの引き継ぎ：端末IDの表示・コピー・切り替え）/ `DevPanel`。⚠ セーブ本体はFirestoreの `users/{uid}`（2026-11-20〜。それ以前は `users/{端末ID}`）。ログイン状態は端末にだけあるので、**ホーム画面のアイコンを消すと匿名のままのセーブには戻れない**（2026-10-31に端末ID方式で実際に発生）。メール登録済みなら「登録済みのメールでログイン」で戻れる。ルールのロック後は「セーブの引き継ぎ」は効かない（端末ID側が読めないため）。`DEV_PANEL_ENABLED` を false にするとこの機能も消えるので、そのときは別の場所へ移すこと |
@@ -200,7 +201,7 @@
 | `72_screen_home.jsx` | `SubjectHome`（ホーム＝3階建ての扉の広間）/ `HALL_〇〇`（扉・札・錠前・明かりの位置の表。数字は元の絵 1449×2576 の上での位置）/ `HALL_TEACHERS`（先生の動きの表）/ `HallCss` / `preloadHall`（画像の先読み。60 から呼ぶ）/ `Home`（部屋えらび。上に先生、下に番号つきの石の札）/ `RoomsCss`。`Sprite`・`loadSheet`・`UI` は 73 にあるので、関数の中からだけ使う（ファイルのいちばん外側で 73 の `const` を使うと、読み込み順でエラーになる） |
 | `73_battle_parts.jsx` | バトル画面の部品：`Sprite`（コマ送りの動き）/ `BOSS_SPRITES` / `HERO_SPRITES`（動きの表）/ `SpellCards`（魔法カード）/ `ExplainPanel`（先生の解説）/ `BattleCss`（この画面だけの見た目）/ `preloadBattle`（画像の先読み）。画像は `assets/ui/*.webp` |
 | `73_battle_rules.jsx` | バトルのルール：`BOSS_HP` / `PLAYER_HP` / `HIT_DMG` / `TAKE_DMG` / `hitDamage`（コンボと会心込みのダメージ）/ `isPinch` / `isChance`（ピンチ・チャンスの条件）/ `MP_MAX` / `SPELLS`（魔法の表：覚えるレベル・使うMP・回数。強さはここの数字だけ直す）/ `topLevel`（全教科でいちばん高いレベル）/ `newSpells`（新しく覚えた魔法）/ `pickWrong`（消す選択肢。正解はえらばない）/ `firstTile`（ならべかえの最初の札）/ `canCast`（今使えるか）。数値と計算だけを置き、画面の部品は入れない。決定は `docs/game-design.md` |
-| `73_screen_battle.jsx` | `MarkedText`（問題文の対象語を強調）/ `RECENT_PROBLEMS`（同じ問題が続けて出ないための記録。教科・単元ごとに直近6問）/ `Battle`（`nextProblem` が引き直し、`makeProblem` が1問つくる。`castSpell` が魔法を使う）/ `SpellBar`（魔法のボタン4つ）/ `ExplainPanel` |
+| `73_screen_battle.jsx` | `MarkedText`（問題文の対象語を強調）/ `RECENT_PROBLEMS`（同じ問題が続けて出ないための記録。教科・単元ごとに直近6問。応用も対象）/ `Battle`（`nextProblem` が引き直し、`makeProblem` が1問つくる。応用は手書きで即生成のため待ち時間・先読み `ahead` なし。`fetchExplain` は応用のとき `problem.why` に合わせた解説をAIへ依頼し、通信不可時も `problem.why` と答えを表示。「もっとかんたんに」のたとえは「温度計・数直線・おこづかいの貸し借り」。`castSpell` が魔法を使う）/ `SpellBar`（魔法のボタン4つ）/ `ExplainPanel` |
 | `74_screen_victory.jsx` | `Victory`（勝利画面）/ `WIN_SPARKS`（のぼる光の粒の位置）/ `VictoryCss`（この画面だけの見た目。土台は 73 の `BattleCss`） |
 
 ★ = 順番が本当に効くファイル（「絶対に守るルール」参照）

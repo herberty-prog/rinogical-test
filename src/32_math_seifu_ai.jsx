@@ -10,14 +10,6 @@ const EXPLAIN_SYSTEM =
   "正負の数の単元。答えそのものより『考え方のステップ』を伝える。絵文字は1〜2個までOK。" +
   "毎回みじかく。長く書きすぎない。";
 
-/* 正負の数・文字式・方程式の「応用」（Lv5以降、AIが文章題をつくる）。
-   2026-11-21〜：AIには問題文と式だけを書かせ、答えはアプリが計算する（37_math_oyou_ai.jsx の genOyouV）。
-   以前はAIの答えをそのまま使っていたが、AIの計算まちがいで「正しく答えたのに不正解」になるおそれがあったため。
-   sys＝指示文、allowed＝使ってよい式の種類（正負の数は expr、文字式は subst、方程式は eq） */
-async function genOyou(level, sys = OYOU_SEIFU_SYS, allowed = ["expr"]) {
-  return genOyouV(level, sys, allowed);
-}
-
 /* ローカル解説フォールバック */
 function localExplain(p) {
   return [

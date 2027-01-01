@@ -17,7 +17,7 @@ function MarkedText({ text, mark }) {
 }
 
 /* 同じ問題が続けて出ないように、教科・単元ごとに最近出た問題の目印を覚えておく（フェーズ4）。
-   アプリを開いている間はバトルをまたいで覚えている。AIの応用問題は対象外（毎回ちがうため）。 */
+   アプリを開いている間はバトルをまたいで覚えている。 */
 const RECENT_PROBLEMS = {};
 const RECENT_N = 6;      // 直近この数の問題とは重ならないようにする（2026-11-21に4→6。漢字10問の部屋で同じ字が近くに出たため）
 const RECENT_TRIES = 12; // 引き直す回数の上限（問題数が少ない単元でも止まらないように）
@@ -64,42 +64,36 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const strikeTimer = useRef(null);
   useEffect(() => () => { clearTimeout(winTimer.current); clearTimeout(strikeTimer.current); }, []); // とどめの演出中に画面を出たら、勝利画面へ飛ばさない
 
-  // AIの問題は待ち時間が長いので、今の問題をといている間に、次の1問を先に用意しておく。
-  // バトルの1問目は用意できていないので、AIを使わずにすぐ出す。
-  const ahead = useRef(null);
-
-  async function nextProblem() {
+  function nextProblem() {
     setPhase("loading"); setPicked(null); setExplain(""); setMood("idle"); setBuilt([]);
     setHelped(false); setErased([]); setHintText(""); setGuarded(false);
     const lv = prog.level;
     const rkey = subjectKey + "/" + (U || KU ? unitKey : "");
     const recent = RECENT_PROBLEMS[rkey] || (RECENT_PROBLEMS[rkey] = []);
-    const ready = ahead.current; ahead.current = null;
     let p;
     for (let i = 0; i < RECENT_TRIES; i++) {
-      p = (i === 0 && ready) ? await ready : await makeProblem(lv, true); // 引き直しのときはAIを呼ばない（通信で待たせないため）
-      if (p.kind === "応用" || !recent.includes(p.rid || `${p.q}|${p.a}`)) break;
+      p = makeProblem(lv);
+      if (!recent.includes(p.rid || `${p.q}|${p.a}`)) break;
     }
     // それでも直前とまったく同じなら、もう少しだけ引き直す（「立て続けに同じ問題」だけは必ず避ける）
-    for (let i = 0; i < 20 && p.kind !== "応用" && recent[0] === (p.rid || `${p.q}|${p.a}`); i++) p = await makeProblem(lv, true);
+    for (let i = 0; i < 20 && recent[0] === (p.rid || `${p.q}|${p.a}`); i++) p = makeProblem(lv);
     recent.unshift(p.rid || `${p.q}|${p.a}`); // rid（同じ問題の目印）があればそれで覚える
     recent.length = Math.min(recent.length, RECENT_N);
     const ch = p.choices || (p.type === "number" ? makeChoices(p.a) : []);
     setProblem(p); setChoices(ch);
     setMode(p.ui || "choice"); setInputVal("");
     setPhase("answer");
-    if (!KU && U.genOyou && lv >= 5) ahead.current = makeProblem(lv);
   }
 
   /* 1問つくる（教科・単元・レベルで出し分け） */
-  async function makeProblem(lv, noAi) {
+  function makeProblem(lv) {
     let p;
     if (KU) {
       p = KU.gen(lv);
     } else {
       const roll = Math.random();
       try {
-        if (!noAi && U.genOyou && lv >= 5 && roll < 0.5) p = await U.genOyou(lv);
+        if (U.genOyou && lv >= 5 && roll < 0.5) p = U.genOyou(lv);
         else if (lv >= 3 && roll < 0.7) p = U.genStd ? U.genStd(lv) : genFromPool(U.pool); // 標準：型＋ランダムな数
         else p = U.genKihon(lv);
       } catch { p = genFromPool(U.pool); }
@@ -115,7 +109,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     setExplaining(true);
     try {
       if (convo.current.length === 0) {
-        convo.current = [{ role: "user", content: `問題：${problem.q || problem.a}　正解：${problem.a}。生徒が間違えました。まずは2〜3行だけ。やさしい励ましと、答えにつながる小さなヒントを1つだけ伝えて。くわしい手順はまだ書かないで。` }];
+        const why = problem.kind === "応用" && problem.why ? `　考え方：${problem.why}（説明は必ずこの考え方に合わせる）` : "";
+        convo.current = [{ role: "user", content: `問題：${problem.q || problem.a}　正解：${problem.a}${why}。生徒が間違えました。まずは2〜3行だけ。やさしい励ましと、答えにつながる小さなヒントを1つだけ伝えて。くわしい手順はまだ書かないで。` }];
       } else if (extra) {
         convo.current.push({ role: "user", content: extra });
       }
@@ -123,7 +118,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       convo.current.push({ role: "assistant", content: txt });
       setExplain(txt);
     } catch {
-      setExplain(KU ? KU.localExplain(problem) : (U ? U.localExplain(problem) : localExplain(problem)));
+      if (problem.kind === "応用" && problem.why) {
+        setExplain(["ナイスチャレンジ！👏 いっしょに見直そう。", `・${problem.why}`, `・答えは ${problem.a} になるよ。`, "もう一回いける！🌟"].join("\n"));
+      } else {
+        setExplain(KU ? KU.localExplain(problem) : (U ? U.localExplain(problem) : localExplain(problem)));
+      }
     } finally { setExplaining(false); }
   }
 
@@ -254,7 +253,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             lost={deadView ? (bossHP < BOSS_HP ? t("loseKeep") : "") : null}
             onWhy={() => fetchExplain("「なんで？」と聞かれました。なぜその答えになるのか、考え方のステップを順番に、わかりやすく説明して。")}
             onEasier={() => fetchExplain(KU ? KU.easier
-                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・エレベーターの階・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")}
+                : "「もっとかんたんに」と言われました。これまでとは別の、身近なたとえ（温度計・数直線・おこづかいの貸し借りなど）を1つだけ使って、いちばんやさしく説明して。同じ説明のくり返しは避けて。")}
             onNext={() => { if (deadView) setHp(PLAYER_HP); nextProblem(); }} />
         </div>
       </div>

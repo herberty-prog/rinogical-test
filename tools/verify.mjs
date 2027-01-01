@@ -81,6 +81,18 @@ const sum = (a) => a.reduce((s, x) => s + x, 0);
 function expectFromV(v) {
   const sorted = (a) => a.slice().sort((x, y) => x - y);
   switch (v.t) {
+    case "expr": return evalExpr(v.expr);
+    case "subst": return evalExpr(v.expr, v.vars);
+    case "eq": {
+      const sides = String(v.eq).split("=");
+      if (sides.length !== 2) return NaN;
+      const vs = [...new Set(String(v.eq).match(/[a-z]/g) || [])];
+      if (vs.length !== 1) return NaN;
+      const x = vs[0], f = (n) => evalExpr(sides[0], { [x]: n }) - evalExpr(sides[1], { [x]: n });
+      const f0 = f(0), m = f(1) - f0;
+      if (Math.abs(m) < 1e-9 || !near(f(2) - f0, 2 * m) || !near(f(-3) - f0, -3 * m)) return NaN;
+      return -f0 / m;
+    }
     case "hirei_a": return v.y / v.x;
     case "hirei_y": return v.a * v.x;
     case "hanpi_a": return v.x * v.y;
@@ -214,7 +226,7 @@ function checkProblem(p, where, fails, opt = {}) {
       const ok = checkMath(opt.mathUnit, p);
       if (ok === false) fails.push(`${where} 計算すると答えが合わない（a=${p.a}）`);
     } catch (e) { fails.push(`${where} 式を計算できない（${e.message}）`); }
-    // AIの応用問題でアプリが使う計算（37_math_oyou_ai.jsx の oyouAnswer）も、同じ答えになるか確かめる
+    // 検算用の計算（37_math_oyou_ai.jsx の oyouAnswer）も、同じ答えになるか確かめる
     const OV = get("OYOU_V");
     if (p.v && OV[p.v.t]) {
       const r = get("oyouAnswer")(p.v, Object.keys(OV));
@@ -316,7 +328,45 @@ const tables = [
 ];
 for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fails);
 
-// AIの応用問題で答えを出す式の計算（37_math_oyou_ai.jsx の mathEval / solveLinear）が正しいか、
+// 数学の応用（手書き文章題・37_math_oyou.jsx）：
+// ①OYOU_BUN の全種類を300回ずつ作り、v から計算した答え（expectFromV）と合うか確かめる
+// ②genOyouBun を単元ごとに600回呼び、checkProblem を通す
+{
+  const OYOU_BUN = get("OYOU_BUN"), genOyouBun = get("genOyouBun");
+  if (!OYOU_BUN || typeof genOyouBun !== "function") {
+    fails.push("37_math_oyou.jsx の OYOU_BUN または genOyouBun が見つからない");
+  } else {
+    const keys = [...new Set([...(get("MATH_UNIT_KEYS") || []), ...Object.keys(OYOU_BUN)])];
+    for (const key of keys) {
+      const U = MATH_UNITS[key], name = U ? U.name : key, list = OYOU_BUN[key] || [];
+      if (!list.length) { fails.push(`数学/${name}：OYOU_BUN.${key} が空`); continue; }
+      list.forEach((fn, idx) => {
+        for (let i = 0; i < 300; i++) {
+          const d = fn();
+          const ans = d.pi !== undefined ? piS(d.pi) : d.dec !== undefined ? r2v(d.dec) : d.a;
+          const where = `数学/${name} 応用[${idx + 1}]「${d.q}」`;
+          if (!d.v) { fails.push(`${where} v がない`); continue; }
+          if (d.pi !== undefined && !Number.isInteger(d.pi)) fails.push(`${where} pi が整数でない（${d.pi}）`);
+          if (d.dec !== undefined && !near(d.dec, r2v(d.dec))) fails.push(`${where} dec が小数第2位をこえる（${d.dec}）`);
+          try {
+            const e = expectFromV(d.v);
+            const ok = typeof e === "number" ? near(e, ans) : String(e) === String(ans);
+            if (!ok) fails.push(`${where} v の検算と答えが合わない（expect=${e}, ans=${ans}）`);
+          } catch (err) { fails.push(`${where} v を計算できない（${err.message}）`); }
+        }
+      });
+      const seen = new Set();
+      for (let i = 0; i < 600; i++) {
+        const p = genOyouBun(key);
+        seen.add(variantKey(p));
+        checkProblem(p, `数学/${name} 応用「${p.q}」`, fails, { mathUnit: key });
+      }
+      report.push(`数学/${name}：応用 ${list.length}種・${seen.size}通り`);
+    }
+  }
+}
+
+// 検算用の式の計算（37_math_oyou_ai.jsx の mathEval / solveLinear）が正しいか、
 // ①決まった式の表 ②正負の数・方程式の問題（答えがわかっている）で確かめる
 {
   const E = get("mathEval"), S = get("solveLinear");
