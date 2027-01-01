@@ -412,6 +412,41 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
     ["shield", {}, true], ["shield", { mp: 1 }, false], ["shield", { shield: true }, false], ["crit", {}, true], ["crit", { level: 9 }, false], ["crit", { mp: 2 }, false]])
     if (cast(SP[id], { ...base, ...st }) !== w) fails.push(`魔法 ${id} を使えるかの判定がおかしい ${JSON.stringify(st)}`);
 }
+
+// ボス画像の存在チェック：社会16部屋は全員分のファイル（assets/ui/<bossImg>.webp）があること。ほか教科も bossImg があれば確かめる
+{
+  const shakaiKeys = get("SHAKAI_UNIT_KEYS") || [];
+  const shakaiUnits = get("SHAKAI_UNITS") || {};
+  let okCount = 0;
+  if (shakaiKeys.length !== 16) fails.push(`社会の部屋数が16でない（${shakaiKeys.length}部屋）`);
+  for (const k of shakaiKeys) {
+    const u = shakaiUnits[k];
+    if (!u || !u.bossImg) { fails.push(`社会/${(u && u.name) || k}：bossImg が指定されていない`); continue; }
+    const fp = path.join(ROOT, "assets", "ui", u.bossImg + ".webp");
+    try {
+      const buf = await readFile(fp);
+      if (buf.length > 0) okCount++;
+      else fails.push(`社会/${u.name}：ボス画像が空（assets/ui/${u.bossImg}.webp）`);
+    } catch {
+      fails.push(`社会/${u.name}：ボス画像が見つからない（assets/ui/${u.bossImg}.webp）`);
+    }
+  }
+  for (const [sk, R] of Object.entries(ROOMS)) {
+    if (sk === "shakai") continue;
+    for (const k of R.keys) {
+      const u = R.units[k];
+      if (!u || !u.bossImg) continue;
+      const fp = path.join(ROOT, "assets", "ui", u.bossImg + ".webp");
+      try {
+        const buf = await readFile(fp);
+        if (!buf.length) fails.push(`${SUBJECT_NAMES[sk] || sk}/${u.name}：ボス画像が空（assets/ui/${u.bossImg}.webp）`);
+      } catch {
+        fails.push(`${SUBJECT_NAMES[sk] || sk}/${u.name}：ボス画像が見つからない（assets/ui/${u.bossImg}.webp）`);
+      }
+    }
+  }
+  report.push(`社会ボス画像：${okCount}/${shakaiKeys.length}ファイル存在確認`);
+}
 const uniq = [...new Set(fails)];
 console.log("りのじかる 問題チェック\n" + report.map(r => "  " + r).join("\n"));
 if (uniq.length) {

@@ -4849,7 +4849,7 @@ const MATH_UNIT_KEYS = ["seifu", "moji", "houtei", "hirei", "heimen", "kukan", "
 
 /* ================= 教科ごとの単元（部屋）の表 =================
    数学は 38_math_units.jsx の MATH_UNITS（つくり方がちがうので別）。それ以外の教科はこのファイル。
-   1つの単元＝{ name, bossName, tokens, gen(問題をつくる), explain(AI先生の設定), localExplain(通信なし時), easier(「もっとかんたんに」) }
+   1つの単元＝{ name, bossName, bossImg(省略可・assets/ui/のwebp名), tokens, gen(問題をつくる), explain(AI先生の設定), localExplain(通信なし時), easier(「もっとかんたんに」) }
    単元を足すときは：①その教科の 〇〇_UNITS に1項目 ②〇〇_UNIT_KEYS に並べる ③40_i18n.jsx の部屋名リストに1行。
    ---- 以下、もとは国語用に作った表（2026-11-21 フェーズ1）----
    数学の MATH_UNITS（38_math_units.jsx）と同じ考え方。Battle は unitKey でここを引き、
@@ -4994,82 +4994,82 @@ const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kita
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
   sekai: {
-    name: "世界の姿", bossName: SUBJECT_META.shakai.bossName, tokens: SUBJECT_META.shakai.tokens,
+    name: "世界の姿", bossName: SUBJECT_META.shakai.bossName, bossImg: "boss_01_lost_meridian", tokens: SUBJECT_META.shakai.tokens,
     gen: genShakaiProblem, explain: SHAKAI_EXPLAIN_SYSTEM, localExplain: localExplainShakai,
     easier: "「もっとかんたんに」と言われました。その用語の覚え方を、別の切り口（言葉の意味、地球儀や地図でのイメージ、対になる知識とのセットなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治や歴史の話には立ち入らないで。",
   },
   nihon: {
-    name: "日本の姿", bossName: "ロスト・アーキペラゴ", tokens: ["135°", "12海里", "200海里", "県", "島", "時差", "東", "西"],
+    name: "日本の姿", bossName: "ロスト・アーキペラゴ", bossImg: "boss_02_lost_archipelago", tokens: ["135°", "12海里", "200海里", "県", "島", "時差", "東", "西"],
     gen: genNihonProblem, explain: NIHON_EXPLAIN_SYSTEM, localExplain: localExplainNihon,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。時差の問題なら「経度の差÷15」の手順で。政治的な意見は言わないで。",
   },
   kankyou: {
-    name: "人々の生活と環境", bossName: "ストーム・ノマド", tokens: ["熱帯", "温帯", "亜寒帯", "寒帯", "砂漠", "ゲル", "米", "祈"],
+    name: "人々の生活と環境", bossName: "ストーム・ノマド", bossImg: "boss_03_storm_nomad", tokens: ["熱帯", "温帯", "亜寒帯", "寒帯", "砂漠", "ゲル", "米", "祈"],
     gen: (lv) => genTableProblem(KANKYOU_DATA, lv), explain: KANKYOU_EXPLAIN_SYSTEM, localExplain: localExplainKankyou,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。宗教は事実だけを伝え、よしあしは言わないで。",
   },
   shochiiki: {
-    name: "アジア州", bossName: "モンスーン・タイガー", tokens: ["季節風", "米", "ICT", "石油", "茶", "綿花", "ASEAN", "川"],
+    name: "アジア州", bossName: "モンスーン・タイガー", bossImg: "boss_04_monsoon_tiger", tokens: ["季節風", "米", "ICT", "石油", "茶", "綿花", "ASEAN", "川"],
     gen: (lv) => genTableProblem(SHOCHIIKI_DATA, lv), explain: SHOCHIIKI_EXPLAIN_SYSTEM, localExplain: localExplainShochiiki,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   europe: {
-    name: "ヨーロッパ州", bossName: "ユニオン・グリフォン", tokens: ["EU", "€", "偏西風", "小麦", "酪農", "川", "星", "風"],
+    name: "ヨーロッパ州", bossName: "ユニオン・グリフォン", bossImg: "boss_05_union_griffon", tokens: ["EU", "€", "偏西風", "小麦", "酪農", "川", "星", "風"],
     gen: (lv) => genTableProblem(EUROPE_DATA, lv), explain: EUROPE_EXPLAIN_SYSTEM, localExplain: localExplainEurope,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   africa: {
-    name: "アフリカ州", bossName: "デザート・ライオン", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
+    name: "アフリカ州", bossName: "デザート・ライオン", bossImg: "boss_06_desert_lion", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
     gen: (lv) => genTableProblem(AFRICA_DATA, lv), explain: AFRICA_EXPLAIN_SYSTEM, localExplain: localExplainAfrica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   kitaamerica: {
-    name: "北アメリカ州", bossName: "トルネード・バイソン", tokens: ["五大湖", "小麦", "綿花", "ICT", "$", "竜巻", "牛", "湖"],
+    name: "北アメリカ州", bossName: "トルネード・バイソン", bossImg: "boss_07_tornado_bison", tokens: ["五大湖", "小麦", "綿花", "ICT", "$", "竜巻", "牛", "湖"],
     gen: (lv) => genTableProblem(KITAAMERICA_DATA, lv), explain: KITAAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainKitaamerica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治的な意見は言わないで。",
   },
   minamiamerica: {
-    name: "南アメリカ州", bossName: "エメラルド・ジャガー", tokens: ["銅", "森", "牛", "大豆", "コーヒー", "赤道", "川", "祭"],
+    name: "南アメリカ州", bossName: "エメラルド・ジャガー", bossImg: "boss_08_emerald_jaguar", tokens: ["銅", "森", "牛", "大豆", "コーヒー", "赤道", "川", "祭"],
     gen: (lv) => genTableProblem(MINAMIAMERICA_DATA, lv), explain: MINAMIAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainMinamiamerica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   oceania: {
-    name: "オセアニア州", bossName: "コーラル・シャーク", tokens: ["羊", "石炭", "鉄", "珊瑚", "海", "島", "岩", "牛"],
+    name: "オセアニア州", bossName: "コーラル・シャーク", bossImg: "boss_09_coral_shark", tokens: ["羊", "石炭", "鉄", "珊瑚", "海", "島", "岩", "牛"],
     gen: (lv) => genTableProblem(OCEANIA_DATA, lv), explain: OCEANIA_EXPLAIN_SYSTEM, localExplain: localExplainOceania,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   kodai: {
-    name: "世界の古代文明と宗教", bossName: "エンシェント・クラウン", tokens: ["石器", "文明", "文字", "暦", "絹", "神殿", "宗教", "世紀"],
+    name: "世界の古代文明と宗教", bossName: "エンシェント・クラウン", bossImg: "boss_10_ancient_crown", tokens: ["石器", "文明", "文字", "暦", "絹", "神殿", "宗教", "世紀"],
     gen: (lv) => genTableProblem(KODAI_DATA, lv), explain: KODAI_EXPLAIN_SYSTEM, localExplain: localExplainKodai,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。宗教は事実だけを伝え、よしあしは言わないで。",
   },
   jomon: {
-    name: "縄文から古墳", bossName: "クレイ・ガーディアン", tokens: ["土偶", "貝塚", "稲作", "銅鐸", "金印", "古墳", "はにわ", "大王"],
+    name: "縄文から古墳", bossName: "クレイ・ガーディアン", bossImg: "boss_11_clay_guardian", tokens: ["土偶", "貝塚", "稲作", "銅鐸", "金印", "古墳", "はにわ", "大王"],
     gen: (lv) => genTableProblem(JOMON_DATA, lv), explain: JOMON_EXPLAIN_SYSTEM, localExplain: localExplainJomon,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。飛鳥時代より後の話には立ち入らないで。",
   },
   asuka: {
-    name: "飛鳥・奈良", bossName: "クリムゾン・ドラゴン", tokens: ["645", "710", "大仏", "律令", "法隆寺", "都", "租", "和歌"],
+    name: "飛鳥・奈良", bossName: "クリムゾン・ドラゴン", bossImg: "boss_12_crimson_dragon", tokens: ["645", "710", "大仏", "律令", "法隆寺", "都", "租", "和歌"],
     gen: (lv) => genTableProblem(ASUKA_DATA, lv), explain: ASUKA_EXPLAIN_SYSTEM, localExplain: localExplainAsuka,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。平安時代より後の話には立ち入らないで。",
   },
   heian: {
-    name: "平安", bossName: "ミッドナイト・オーガ", tokens: ["794", "平安京", "かな", "摂関", "荘園", "和歌", "十二単", "寝殿"],
+    name: "平安", bossName: "ミッドナイト・オーガ", bossImg: "boss_13_midnight_ogre", tokens: ["794", "平安京", "かな", "摂関", "荘園", "和歌", "十二単", "寝殿"],
     gen: (lv) => genTableProblem(HEIAN_DATA, lv), explain: HEIAN_EXPLAIN_SYSTEM, localExplain: localExplainHeian,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。鎌倉時代より後の話には立ち入らないで。",
   },
   chusei: {
-    name: "武士と鎌倉幕府", bossName: "ショーグン・ファントム", tokens: ["1185", "1192", "1221", "刀", "幕府", "御恩", "奉公", "禅"],
+    name: "武士と鎌倉幕府", bossName: "ショーグン・ファントム", bossImg: "boss_14_shogun_phantom", tokens: ["1185", "1192", "1221", "刀", "幕府", "御恩", "奉公", "禅"],
     gen: (lv) => genTableProblem(CHUSEI_DATA, lv), explain: CHUSEI_EXPLAIN_SYSTEM, localExplain: localExplainChusei,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。元寇より後の話には立ち入らないで。",
   },
   muromachi: {
-    name: "モンゴルの襲来と室町", bossName: "テンペスト・マスク", tokens: ["1274", "1467", "元", "金閣", "銀閣", "能", "座", "一揆"],
+    name: "モンゴルの襲来と室町", bossName: "テンペスト・マスク", bossImg: "boss_15_tempest_mask", tokens: ["1274", "1467", "元", "金閣", "銀閣", "能", "座", "一揆"],
     gen: (lv) => genTableProblem(MUROMACHI_DATA, lv), explain: MUROMACHI_EXPLAIN_SYSTEM, localExplain: localExplainMuromachi,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。織田信長より後の話には立ち入らないで。",
   },
   sengoku: {
-    name: "ヨーロッパ人との出会いと全国統一", bossName: "アイアン・サムライ", tokens: ["1543", "1582", "鉄砲", "城", "楽市", "検地", "刀狩", "茶"],
+    name: "ヨーロッパ人との出会いと全国統一", bossName: "アイアン・サムライ", bossImg: "boss_16_iron_samurai", tokens: ["1543", "1582", "鉄砲", "城", "楽市", "検地", "刀狩", "茶"],
     gen: (lv) => genTableProblem(SENGOKU_DATA, lv), explain: SENGOKU_EXPLAIN_SYSTEM, localExplain: localExplainSengoku,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、江戸幕府より後の話には立ち入らないで。",
   },
@@ -5912,7 +5912,7 @@ function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRik
   const timer = useRef(null), soonTimer = useRef(null);
   useEffect(() => {
     preloadHall();
-    const id = setTimeout(() => preloadBattle(char?.id), 1500); // 広間の絵を先に読んでから、バトルの画像を読む
+    const id = setTimeout(() => preloadBattle(char?.id, { boss: false }), 1500); // 広間の絵を先に読んでから、共通UIとあいぼうを読む（ボスは教科に入ってから）
     return () => { clearTimeout(id); clearTimeout(timer.current); clearTimeout(soonTimer.current); };
   }, []);
   const handlers = [onMath, onEnglish, onKokugo, onRika, onShakai];
@@ -5984,9 +5984,24 @@ function HallCss() {
 /* ---------- ホーム（試練の間）---------- */
 function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
   const [devOpen, setDevOpen] = useState(false);
-  useEffect(() => { preloadBattle(char?.id); }, []); // バトルの画像を先に読み込む
-  // 部屋の並びは SUBJECT_ROOMS（39_kokugo_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
+  const picking = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  // 部屋の並びは SUBJECT_ROOMS（39_subject_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
+  const needDarkBoss = R.keys.some(k => !R.units[k]?.bossImg); // 専用ボス絵が無い部屋がある教科だけダーク・ナンバーを読む
+  useEffect(() => { preloadBattle(char?.id, { boss: needDarkBoss }); }, [char?.id, subjectKey]); // バトルの画像を先に読み込む
+  const pickRoom = (i) => {
+    if (picking.current) return;
+    const img = R.units[R.keys[i]]?.bossImg;
+    if (!img) { onBoss(i); return; }
+    picking.current = true;
+    // その部屋のボス画像だけを先読みし、展開を待ってからバトルへ入る（最大400ms・失敗時も止めない）
+    Promise.race([preloadBossImg(img), new Promise(r => setTimeout(r, 400))]).then(() => {
+      picking.current = false;
+      if (alive.current) onBoss(i);
+    });
+  };
   const rooms = t(R.roomsKey).map((r, i) => ({ ...r, open: i < R.keys.length }));
   const meta = SUBJECT_META[subjectKey] || SUBJECT_META.math;
   const color = (HALL_DOORS[["math", "english", "kokugo", "rika", "shakai"].indexOf(subjectKey)] || HALL_DOORS[0]).c; // 番号の玉は、ホームの扉と同じ色
@@ -6007,7 +6022,8 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
         <div className="bt-body">
           <div className="hm-list">
             {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
-              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}>
+              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open}
+                onClick={r.open ? () => pickRoom(i) : undefined}>
                 <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
                 <span><b>{r.name}</b><em style={unitName && unitName.length > 17 ? { fontSize: 13.5, letterSpacing: "-.3px" } : undefined}>{unitName}</em><small>{boss}</small></span>
               </button>); })}
@@ -6184,6 +6200,29 @@ function Sprite({ set, act, delay = 0 }) {
 }
 
 const UI = (n) => assetUrl("ui/" + n + ".webp");
+/* 静止画ボスの先読みキャッシュと表示部品。transform だけで待機・攻撃・やられたを動かす。
+   画像が読めなかったときはダーク・ナンバーへ自動で戻り、真っ白やエラーにしない */
+const BOSS_IMGS = {};
+function preloadBossImg(name) {
+  if (!name) return Promise.resolve();
+  if (BOSS_IMGS[name]) return BOSS_IMGS[name].ready;
+  const im = new Image();
+  im.decoding = "sync";
+  const ready = new Promise(resolve => {
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(resolve);
+    im.onerror = () => { delete BOSS_IMGS[name]; resolve(); };
+  });
+  im.src = UI(name);
+  BOSS_IMGS[name] = { im, ready };
+  return ready;
+}
+function BossImg({ name, act }) {
+  const [err, setErr] = useState(false);
+  useEffect(() => { setErr(false); }, [name]);
+  if (!name || err) return <Sprite set={BOSS_SPRITES.darknumber} act={act} delay={act === "hurt" ? 550 : 0} />;
+  const cls = "bt-boss-img " + (act === "attack" ? "atk" : act === "hurt" ? "hurt" : "idle");
+  return <img className={cls} src={UI(name)} alt="" decoding="sync" fetchPriority="high" onError={() => setErr(true)} />;
+}
 function Gauge({ pct, color, delay = "0s" }) {
   return <div style={{ width: `${Math.max(0, pct) * 100}%`, height: "100%", borderRadius: 99, background: `linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 45%, rgba(0,0,0,.22)), ${color}`, transition: `width .5s ease ${delay}` }} />;
 }
@@ -6294,6 +6333,10 @@ function BattleCss() {
   .bt-boss{position:absolute;right:2px;bottom:54px;width:232px;aspect-ratio:570/494;z-index:1;transform-origin:70% 100%}
   .bt-boss.mid{width:150px;bottom:44px;right:24px}
   .bt-boss-in{position:absolute;inset:0;transform-origin:55% 100%}
+  .bt-boss-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;transform-origin:50% 100%;will-change:transform}
+  .bt-boss-img.idle{animation:bt-boss-idle 3.2s ease-in-out infinite}
+  .bt-boss-img.atk{animation:bt-boss-atk 1.1s ease-in-out}
+  .bt-boss-img.hurt{animation:bt-boss-hurt .55s ease .55s}
   .bt-aura{position:absolute;inset:-14% -10%;border-radius:50%;background:radial-gradient(rgba(255,205,90,.6),rgba(255,190,60,0) 68%);animation:bt-flicker 1.6s ease-in-out infinite}
   .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
   .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
@@ -6441,6 +6484,9 @@ function BattleCss() {
   @keyframes bt-shot{0%{opacity:1;transform:translate(0,0) scale(.5) rotate(0)}100%{opacity:1;transform:translate(112px,8px) scale(1.5) rotate(300deg)}}
   @keyframes bt-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(10px) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
   @keyframes bt-lunge{0%{transform:none}30%{transform:translateX(-46px) scale(1.12)}100%{transform:none}}
+  @keyframes bt-boss-idle{0%,100%{transform:rotate(-1.4deg) scale(1,1)}25%{transform:rotate(0deg) scale(1.018,.984)}50%{transform:rotate(1.4deg) scale(1,1)}75%{transform:rotate(0deg) scale(.99,1.016)}}
+  @keyframes bt-boss-atk{0%,100%{transform:none}20%{transform:translateX(5%) rotate(3deg) scale(1.03,.95)}38%{transform:translateX(-34%) translateY(-3%) rotate(-6deg) scale(1.08,.96)}52%{transform:translateX(-29%) rotate(-4deg) scale(1.04,.98)}82%{transform:translateX(2.5%) rotate(1.5deg)}}
+  @keyframes bt-boss-hurt{0%,100%{transform:none}15%{transform:translateX(5.5%) rotate(4deg) scale(.94,1.05)}32%{transform:translateX(-4.5%) rotate(-3.5deg) scale(1.03,.97)}50%{transform:translateX(3.5%) rotate(2.5deg)}68%{transform:translateX(-2.5%) rotate(-1.5deg)}84%{transform:translateX(1.5%) rotate(.8deg)}}
   @keyframes bt-shake{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
   @keyframes bt-rise{0%{transform:translateY(60px);opacity:0}100%{transform:none;opacity:1}}
   @keyframes bt-dmg{0%{transform:scale(.2);opacity:0}100%{opacity:1}}
@@ -6457,18 +6503,24 @@ function loadBattleFont() {
   document.head.appendChild(l);
 }
 
-/* 教科をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように）。軽いものから順に読む */
-let battlePreloaded = null; // 読んだあいぼうの id
-function preloadBattle(charId) {
-  if (battlePreloaded === charId) return;
-  battlePreloaded = charId;
+/* 教科をえらぶ画面や試練の間で先に読み込んでおく（バトルに入ったとき、ボスやUIがおくれて出ないように）。
+   boss=false のときは共通UIとあいぼうだけを読み、ダーク・ナンバーの動く画像は読まない（社会など専用ボス絵がある教科向け） */
+let battleBasePreloaded = null; // 共通UI＋あいぼうを読んだ charId
+let darkBossPreloaded = false;  // ダーク・ナンバーの動きを読んだか
+function preloadBattle(charId, { boss = true } = {}) {
   loadBattleFont();
-  const sets = [BOSS_SPRITES.darknumber, HERO_SPRITES[charId]].filter(Boolean); // 使わないほうのあいぼうは読まない
-  const first = [...sets.map(s => s.poster), "background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit"];
+  const needBase = battleBasePreloaded !== charId;
+  const needBoss = boss && !darkBossPreloaded;
+  if (!needBase && !needBoss) return;
+  const sets = [];
+  if (needBase) { battleBasePreloaded = charId; if (HERO_SPRITES[charId]) sets.push(HERO_SPRITES[charId]); }
+  if (needBoss) { darkBossPreloaded = true; sets.push(BOSS_SPRITES.darknumber); }
+  const first = [...sets.map(s => s.poster)];
+  if (needBase) first.push("background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit");
   const wait = first.map(n => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = UI(n); }));
   Promise.all(wait).then(() => {
     sets.forEach(s => loadSheet(s.idle.src));
-    ["button_ok", "button_ng", "board_tall"].forEach(n => { new Image().src = UI(n); });
+    if (needBase) ["button_ok", "button_ng", "board_tall"].forEach(n => { new Image().src = UI(n); });
     sets.forEach(s => ["attack", "hurt"].forEach(k => { if (s[k]) loadSheet(s[k].src); }));
   });
 }
@@ -6560,9 +6612,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const R = !U ? SUBJECT_ROOMS[subjectKey] : null;
   const KU = R ? (R.units[unitKey] || R.units[R.keys[0]]) : null;
   const meta = U
-    ? { ...SUBJECT_META.math, bossName: U.bossName, tokens: U.tokens, explain: U.explain }
+    ? { ...SUBJECT_META.math, bossName: U.bossName, bossImg: U.bossImg, tokens: U.tokens, explain: U.explain }
     : KU
-    ? { ...SUBJECT_META[subjectKey], bossName: KU.bossName, tokens: KU.tokens, explain: KU.explain }
+    ? { ...SUBJECT_META[subjectKey], bossName: KU.bossName, bossImg: KU.bossImg, tokens: KU.tokens, explain: KU.explain }
     : (SUBJECT_META[subjectKey] || SUBJECT_META.math);
   const [bossHP, setBossHP] = useState(BOSS_HP);
   const [hp, setHp] = useState(PLAYER_HP);
@@ -6811,7 +6863,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-shadow" />
           {chance && !defeated && <div className="bt-aura" />}
           <div className="bt-boss-in" style={{ animation: defeated ? "bt-flashhit .3s ease .55s, rino-defeat 1.2s ease .75s both" : bossHit ? "bt-flashhit .3s ease .55s" : undefined }}>
-            <Sprite set={BOSS_SPRITES.darknumber} act={strike ? "attack" : right ? "hurt" : "idle"} delay={right ? 550 : 0} />
+            {meta.bossImg
+              ? <BossImg name={meta.bossImg} act={strike ? "attack" : right ? "hurt" : "idle"} />
+              : <Sprite set={BOSS_SPRITES.darknumber} act={strike ? "attack" : right ? "hurt" : "idle"} delay={right ? 550 : 0} />}
           </div>
           {right && Array.from({ length: 10 }, (_, i) => <i key={"s" + i} className="bt-spark" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${70 + (i % 3) * 26}px`, background: ["#ffd56b", "#fff", "#b9f3d3"][i % 3] }} />)}
         </div>

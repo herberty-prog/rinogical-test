@@ -1,6 +1,6 @@
 /* ================= 教科ごとの単元（部屋）の表 =================
    数学は 38_math_units.jsx の MATH_UNITS（つくり方がちがうので別）。それ以外の教科はこのファイル。
-   1つの単元＝{ name, bossName, tokens, gen(問題をつくる), explain(AI先生の設定), localExplain(通信なし時), easier(「もっとかんたんに」) }
+   1つの単元＝{ name, bossName, bossImg(省略可・assets/ui/のwebp名), tokens, gen(問題をつくる), explain(AI先生の設定), localExplain(通信なし時), easier(「もっとかんたんに」) }
    単元を足すときは：①その教科の 〇〇_UNITS に1項目 ②〇〇_UNIT_KEYS に並べる ③40_i18n.jsx の部屋名リストに1行。
    ---- 以下、もとは国語用に作った表（2026-11-21 フェーズ1）----
    数学の MATH_UNITS（38_math_units.jsx）と同じ考え方。Battle は unitKey でここを引き、
@@ -145,82 +145,82 @@ const RIKA_UNIT_KEYS = ["kansatsu", "shokubutsu", "doubutsu", "busshitsu", "kita
 /* ---- 社会 ---- */
 const SHAKAI_UNITS = {
   sekai: {
-    name: "世界の姿", bossName: SUBJECT_META.shakai.bossName, tokens: SUBJECT_META.shakai.tokens,
+    name: "世界の姿", bossName: SUBJECT_META.shakai.bossName, bossImg: "boss_01_lost_meridian", tokens: SUBJECT_META.shakai.tokens,
     gen: genShakaiProblem, explain: SHAKAI_EXPLAIN_SYSTEM, localExplain: localExplainShakai,
     easier: "「もっとかんたんに」と言われました。その用語の覚え方を、別の切り口（言葉の意味、地球儀や地図でのイメージ、対になる知識とのセットなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治や歴史の話には立ち入らないで。",
   },
   nihon: {
-    name: "日本の姿", bossName: "ロスト・アーキペラゴ", tokens: ["135°", "12海里", "200海里", "県", "島", "時差", "東", "西"],
+    name: "日本の姿", bossName: "ロスト・アーキペラゴ", bossImg: "boss_02_lost_archipelago", tokens: ["135°", "12海里", "200海里", "県", "島", "時差", "東", "西"],
     gen: genNihonProblem, explain: NIHON_EXPLAIN_SYSTEM, localExplain: localExplainNihon,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。時差の問題なら「経度の差÷15」の手順で。政治的な意見は言わないで。",
   },
   kankyou: {
-    name: "人々の生活と環境", bossName: "ストーム・ノマド", tokens: ["熱帯", "温帯", "亜寒帯", "寒帯", "砂漠", "ゲル", "米", "祈"],
+    name: "人々の生活と環境", bossName: "ストーム・ノマド", bossImg: "boss_03_storm_nomad", tokens: ["熱帯", "温帯", "亜寒帯", "寒帯", "砂漠", "ゲル", "米", "祈"],
     gen: (lv) => genTableProblem(KANKYOU_DATA, lv), explain: KANKYOU_EXPLAIN_SYSTEM, localExplain: localExplainKankyou,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。宗教は事実だけを伝え、よしあしは言わないで。",
   },
   shochiiki: {
-    name: "アジア州", bossName: "モンスーン・タイガー", tokens: ["季節風", "米", "ICT", "石油", "茶", "綿花", "ASEAN", "川"],
+    name: "アジア州", bossName: "モンスーン・タイガー", bossImg: "boss_04_monsoon_tiger", tokens: ["季節風", "米", "ICT", "石油", "茶", "綿花", "ASEAN", "川"],
     gen: (lv) => genTableProblem(SHOCHIIKI_DATA, lv), explain: SHOCHIIKI_EXPLAIN_SYSTEM, localExplain: localExplainShochiiki,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   europe: {
-    name: "ヨーロッパ州", bossName: "ユニオン・グリフォン", tokens: ["EU", "€", "偏西風", "小麦", "酪農", "川", "星", "風"],
+    name: "ヨーロッパ州", bossName: "ユニオン・グリフォン", bossImg: "boss_05_union_griffon", tokens: ["EU", "€", "偏西風", "小麦", "酪農", "川", "星", "風"],
     gen: (lv) => genTableProblem(EUROPE_DATA, lv), explain: EUROPE_EXPLAIN_SYSTEM, localExplain: localExplainEurope,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   africa: {
-    name: "アフリカ州", bossName: "デザート・ライオン", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
+    name: "アフリカ州", bossName: "デザート・ライオン", bossImg: "boss_06_desert_lion", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
     gen: (lv) => genTableProblem(AFRICA_DATA, lv), explain: AFRICA_EXPLAIN_SYSTEM, localExplain: localExplainAfrica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   kitaamerica: {
-    name: "北アメリカ州", bossName: "トルネード・バイソン", tokens: ["五大湖", "小麦", "綿花", "ICT", "$", "竜巻", "牛", "湖"],
+    name: "北アメリカ州", bossName: "トルネード・バイソン", bossImg: "boss_07_tornado_bison", tokens: ["五大湖", "小麦", "綿花", "ICT", "$", "竜巻", "牛", "湖"],
     gen: (lv) => genTableProblem(KITAAMERICA_DATA, lv), explain: KITAAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainKitaamerica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治的な意見は言わないで。",
   },
   minamiamerica: {
-    name: "南アメリカ州", bossName: "エメラルド・ジャガー", tokens: ["銅", "森", "牛", "大豆", "コーヒー", "赤道", "川", "祭"],
+    name: "南アメリカ州", bossName: "エメラルド・ジャガー", bossImg: "boss_08_emerald_jaguar", tokens: ["銅", "森", "牛", "大豆", "コーヒー", "赤道", "川", "祭"],
     gen: (lv) => genTableProblem(MINAMIAMERICA_DATA, lv), explain: MINAMIAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainMinamiamerica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   oceania: {
-    name: "オセアニア州", bossName: "コーラル・シャーク", tokens: ["羊", "石炭", "鉄", "珊瑚", "海", "島", "岩", "牛"],
+    name: "オセアニア州", bossName: "コーラル・シャーク", bossImg: "boss_09_coral_shark", tokens: ["羊", "石炭", "鉄", "珊瑚", "海", "島", "岩", "牛"],
     gen: (lv) => genTableProblem(OCEANIA_DATA, lv), explain: OCEANIA_EXPLAIN_SYSTEM, localExplain: localExplainOceania,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   kodai: {
-    name: "世界の古代文明と宗教", bossName: "エンシェント・クラウン", tokens: ["石器", "文明", "文字", "暦", "絹", "神殿", "宗教", "世紀"],
+    name: "世界の古代文明と宗教", bossName: "エンシェント・クラウン", bossImg: "boss_10_ancient_crown", tokens: ["石器", "文明", "文字", "暦", "絹", "神殿", "宗教", "世紀"],
     gen: (lv) => genTableProblem(KODAI_DATA, lv), explain: KODAI_EXPLAIN_SYSTEM, localExplain: localExplainKodai,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。宗教は事実だけを伝え、よしあしは言わないで。",
   },
   jomon: {
-    name: "縄文から古墳", bossName: "クレイ・ガーディアン", tokens: ["土偶", "貝塚", "稲作", "銅鐸", "金印", "古墳", "はにわ", "大王"],
+    name: "縄文から古墳", bossName: "クレイ・ガーディアン", bossImg: "boss_11_clay_guardian", tokens: ["土偶", "貝塚", "稲作", "銅鐸", "金印", "古墳", "はにわ", "大王"],
     gen: (lv) => genTableProblem(JOMON_DATA, lv), explain: JOMON_EXPLAIN_SYSTEM, localExplain: localExplainJomon,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。飛鳥時代より後の話には立ち入らないで。",
   },
   asuka: {
-    name: "飛鳥・奈良", bossName: "クリムゾン・ドラゴン", tokens: ["645", "710", "大仏", "律令", "法隆寺", "都", "租", "和歌"],
+    name: "飛鳥・奈良", bossName: "クリムゾン・ドラゴン", bossImg: "boss_12_crimson_dragon", tokens: ["645", "710", "大仏", "律令", "法隆寺", "都", "租", "和歌"],
     gen: (lv) => genTableProblem(ASUKA_DATA, lv), explain: ASUKA_EXPLAIN_SYSTEM, localExplain: localExplainAsuka,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。平安時代より後の話には立ち入らないで。",
   },
   heian: {
-    name: "平安", bossName: "ミッドナイト・オーガ", tokens: ["794", "平安京", "かな", "摂関", "荘園", "和歌", "十二単", "寝殿"],
+    name: "平安", bossName: "ミッドナイト・オーガ", bossImg: "boss_13_midnight_ogre", tokens: ["794", "平安京", "かな", "摂関", "荘園", "和歌", "十二単", "寝殿"],
     gen: (lv) => genTableProblem(HEIAN_DATA, lv), explain: HEIAN_EXPLAIN_SYSTEM, localExplain: localExplainHeian,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。鎌倉時代より後の話には立ち入らないで。",
   },
   chusei: {
-    name: "武士と鎌倉幕府", bossName: "ショーグン・ファントム", tokens: ["1185", "1192", "1221", "刀", "幕府", "御恩", "奉公", "禅"],
+    name: "武士と鎌倉幕府", bossName: "ショーグン・ファントム", bossImg: "boss_14_shogun_phantom", tokens: ["1185", "1192", "1221", "刀", "幕府", "御恩", "奉公", "禅"],
     gen: (lv) => genTableProblem(CHUSEI_DATA, lv), explain: CHUSEI_EXPLAIN_SYSTEM, localExplain: localExplainChusei,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。元寇より後の話には立ち入らないで。",
   },
   muromachi: {
-    name: "モンゴルの襲来と室町", bossName: "テンペスト・マスク", tokens: ["1274", "1467", "元", "金閣", "銀閣", "能", "座", "一揆"],
+    name: "モンゴルの襲来と室町", bossName: "テンペスト・マスク", bossImg: "boss_15_tempest_mask", tokens: ["1274", "1467", "元", "金閣", "銀閣", "能", "座", "一揆"],
     gen: (lv) => genTableProblem(MUROMACHI_DATA, lv), explain: MUROMACHI_EXPLAIN_SYSTEM, localExplain: localExplainMuromachi,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。織田信長より後の話には立ち入らないで。",
   },
   sengoku: {
-    name: "ヨーロッパ人との出会いと全国統一", bossName: "アイアン・サムライ", tokens: ["1543", "1582", "鉄砲", "城", "楽市", "検地", "刀狩", "茶"],
+    name: "ヨーロッパ人との出会いと全国統一", bossName: "アイアン・サムライ", bossImg: "boss_16_iron_samurai", tokens: ["1543", "1582", "鉄砲", "城", "楽市", "検地", "刀狩", "茶"],
     gen: (lv) => genTableProblem(SENGOKU_DATA, lv), explain: SENGOKU_EXPLAIN_SYSTEM, localExplain: localExplainSengoku,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、江戸幕府より後の話には立ち入らないで。",
   },

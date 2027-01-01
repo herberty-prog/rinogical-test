@@ -43,7 +43,7 @@ function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRik
   const timer = useRef(null), soonTimer = useRef(null);
   useEffect(() => {
     preloadHall();
-    const id = setTimeout(() => preloadBattle(char?.id), 1500); // 広間の絵を先に読んでから、バトルの画像を読む
+    const id = setTimeout(() => preloadBattle(char?.id, { boss: false }), 1500); // 広間の絵を先に読んでから、共通UIとあいぼうを読む（ボスは教科に入ってから）
     return () => { clearTimeout(id); clearTimeout(timer.current); clearTimeout(soonTimer.current); };
   }, []);
   const handlers = [onMath, onEnglish, onKokugo, onRika, onShakai];
@@ -115,9 +115,24 @@ function HallCss() {
 /* ---------- ホーム（試練の間）---------- */
 function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
   const [devOpen, setDevOpen] = useState(false);
-  useEffect(() => { preloadBattle(char?.id); }, []); // バトルの画像を先に読み込む
-  // 部屋の並びは SUBJECT_ROOMS（39_kokugo_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
+  const picking = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  // 部屋の並びは SUBJECT_ROOMS（39_subject_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
+  const needDarkBoss = R.keys.some(k => !R.units[k]?.bossImg); // 専用ボス絵が無い部屋がある教科だけダーク・ナンバーを読む
+  useEffect(() => { preloadBattle(char?.id, { boss: needDarkBoss }); }, [char?.id, subjectKey]); // バトルの画像を先に読み込む
+  const pickRoom = (i) => {
+    if (picking.current) return;
+    const img = R.units[R.keys[i]]?.bossImg;
+    if (!img) { onBoss(i); return; }
+    picking.current = true;
+    // その部屋のボス画像だけを先読みし、展開を待ってからバトルへ入る（最大400ms・失敗時も止めない）
+    Promise.race([preloadBossImg(img), new Promise(r => setTimeout(r, 400))]).then(() => {
+      picking.current = false;
+      if (alive.current) onBoss(i);
+    });
+  };
   const rooms = t(R.roomsKey).map((r, i) => ({ ...r, open: i < R.keys.length }));
   const meta = SUBJECT_META[subjectKey] || SUBJECT_META.math;
   const color = (HALL_DOORS[["math", "english", "kokugo", "rika", "shakai"].indexOf(subjectKey)] || HALL_DOORS[0]).c; // 番号の玉は、ホームの扉と同じ色
@@ -138,7 +153,8 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
         <div className="bt-body">
           <div className="hm-list">
             {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
-              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}>
+              <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open}
+                onClick={r.open ? () => pickRoom(i) : undefined}>
                 <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
                 <span><b>{r.name}</b><em style={unitName && unitName.length > 17 ? { fontSize: 13.5, letterSpacing: "-.3px" } : undefined}>{unitName}</em><small>{boss}</small></span>
               </button>); })}

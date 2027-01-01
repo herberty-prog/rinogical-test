@@ -29,9 +29,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const R = !U ? SUBJECT_ROOMS[subjectKey] : null;
   const KU = R ? (R.units[unitKey] || R.units[R.keys[0]]) : null;
   const meta = U
-    ? { ...SUBJECT_META.math, bossName: U.bossName, tokens: U.tokens, explain: U.explain }
+    ? { ...SUBJECT_META.math, bossName: U.bossName, bossImg: U.bossImg, tokens: U.tokens, explain: U.explain }
     : KU
-    ? { ...SUBJECT_META[subjectKey], bossName: KU.bossName, tokens: KU.tokens, explain: KU.explain }
+    ? { ...SUBJECT_META[subjectKey], bossName: KU.bossName, bossImg: KU.bossImg, tokens: KU.tokens, explain: KU.explain }
     : (SUBJECT_META[subjectKey] || SUBJECT_META.math);
   const [bossHP, setBossHP] = useState(BOSS_HP);
   const [hp, setHp] = useState(PLAYER_HP);
@@ -280,7 +280,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-shadow" />
           {chance && !defeated && <div className="bt-aura" />}
           <div className="bt-boss-in" style={{ animation: defeated ? "bt-flashhit .3s ease .55s, rino-defeat 1.2s ease .75s both" : bossHit ? "bt-flashhit .3s ease .55s" : undefined }}>
-            <Sprite set={BOSS_SPRITES.darknumber} act={strike ? "attack" : right ? "hurt" : "idle"} delay={right ? 550 : 0} />
+            {meta.bossImg
+              ? <BossImg name={meta.bossImg} act={strike ? "attack" : right ? "hurt" : "idle"} />
+              : <Sprite set={BOSS_SPRITES.darknumber} act={strike ? "attack" : right ? "hurt" : "idle"} delay={right ? 550 : 0} />}
           </div>
           {right && Array.from({ length: 10 }, (_, i) => <i key={"s" + i} className="bt-spark" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${70 + (i % 3) * 26}px`, background: ["#ffd56b", "#fff", "#b9f3d3"][i % 3] }} />)}
         </div>

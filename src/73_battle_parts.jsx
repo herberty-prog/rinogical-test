@@ -135,6 +135,29 @@ function Sprite({ set, act, delay = 0 }) {
 }
 
 const UI = (n) => assetUrl("ui/" + n + ".webp");
+/* 静止画ボスの先読みキャッシュと表示部品。transform だけで待機・攻撃・やられたを動かす。
+   画像が読めなかったときはダーク・ナンバーへ自動で戻り、真っ白やエラーにしない */
+const BOSS_IMGS = {};
+function preloadBossImg(name) {
+  if (!name) return Promise.resolve();
+  if (BOSS_IMGS[name]) return BOSS_IMGS[name].ready;
+  const im = new Image();
+  im.decoding = "sync";
+  const ready = new Promise(resolve => {
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(resolve);
+    im.onerror = () => { delete BOSS_IMGS[name]; resolve(); };
+  });
+  im.src = UI(name);
+  BOSS_IMGS[name] = { im, ready };
+  return ready;
+}
+function BossImg({ name, act }) {
+  const [err, setErr] = useState(false);
+  useEffect(() => { setErr(false); }, [name]);
+  if (!name || err) return <Sprite set={BOSS_SPRITES.darknumber} act={act} delay={act === "hurt" ? 550 : 0} />;
+  const cls = "bt-boss-img " + (act === "attack" ? "atk" : act === "hurt" ? "hurt" : "idle");
+  return <img className={cls} src={UI(name)} alt="" decoding="sync" fetchPriority="high" onError={() => setErr(true)} />;
+}
 function Gauge({ pct, color, delay = "0s" }) {
   return <div style={{ width: `${Math.max(0, pct) * 100}%`, height: "100%", borderRadius: 99, background: `linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 45%, rgba(0,0,0,.22)), ${color}`, transition: `width .5s ease ${delay}` }} />;
 }
@@ -245,6 +268,10 @@ function BattleCss() {
   .bt-boss{position:absolute;right:2px;bottom:54px;width:232px;aspect-ratio:570/494;z-index:1;transform-origin:70% 100%}
   .bt-boss.mid{width:150px;bottom:44px;right:24px}
   .bt-boss-in{position:absolute;inset:0;transform-origin:55% 100%}
+  .bt-boss-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;transform-origin:50% 100%;will-change:transform}
+  .bt-boss-img.idle{animation:bt-boss-idle 3.2s ease-in-out infinite}
+  .bt-boss-img.atk{animation:bt-boss-atk 1.1s ease-in-out}
+  .bt-boss-img.hurt{animation:bt-boss-hurt .55s ease .55s}
   .bt-aura{position:absolute;inset:-14% -10%;border-radius:50%;background:radial-gradient(rgba(255,205,90,.6),rgba(255,190,60,0) 68%);animation:bt-flicker 1.6s ease-in-out infinite}
   .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
   .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
@@ -392,6 +419,9 @@ function BattleCss() {
   @keyframes bt-shot{0%{opacity:1;transform:translate(0,0) scale(.5) rotate(0)}100%{opacity:1;transform:translate(112px,8px) scale(1.5) rotate(300deg)}}
   @keyframes bt-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(10px) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
   @keyframes bt-lunge{0%{transform:none}30%{transform:translateX(-46px) scale(1.12)}100%{transform:none}}
+  @keyframes bt-boss-idle{0%,100%{transform:rotate(-1.4deg) scale(1,1)}25%{transform:rotate(0deg) scale(1.018,.984)}50%{transform:rotate(1.4deg) scale(1,1)}75%{transform:rotate(0deg) scale(.99,1.016)}}
+  @keyframes bt-boss-atk{0%,100%{transform:none}20%{transform:translateX(5%) rotate(3deg) scale(1.03,.95)}38%{transform:translateX(-34%) translateY(-3%) rotate(-6deg) scale(1.08,.96)}52%{transform:translateX(-29%) rotate(-4deg) scale(1.04,.98)}82%{transform:translateX(2.5%) rotate(1.5deg)}}
+  @keyframes bt-boss-hurt{0%,100%{transform:none}15%{transform:translateX(5.5%) rotate(4deg) scale(.94,1.05)}32%{transform:translateX(-4.5%) rotate(-3.5deg) scale(1.03,.97)}50%{transform:translateX(3.5%) rotate(2.5deg)}68%{transform:translateX(-2.5%) rotate(-1.5deg)}84%{transform:translateX(1.5%) rotate(.8deg)}}
   @keyframes bt-shake{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
   @keyframes bt-rise{0%{transform:translateY(60px);opacity:0}100%{transform:none;opacity:1}}
   @keyframes bt-dmg{0%{transform:scale(.2);opacity:0}100%{opacity:1}}
@@ -408,18 +438,24 @@ function loadBattleFont() {
   document.head.appendChild(l);
 }
 
-/* 教科をえらぶ画面で先に読み込んでおく（バトルに入ったとき、ボスがおくれて出ないように）。軽いものから順に読む */
-let battlePreloaded = null; // 読んだあいぼうの id
-function preloadBattle(charId) {
-  if (battlePreloaded === charId) return;
-  battlePreloaded = charId;
+/* 教科をえらぶ画面や試練の間で先に読み込んでおく（バトルに入ったとき、ボスやUIがおくれて出ないように）。
+   boss=false のときは共通UIとあいぼうだけを読み、ダーク・ナンバーの動く画像は読まない（社会など専用ボス絵がある教科向け） */
+let battleBasePreloaded = null; // 共通UI＋あいぼうを読んだ charId
+let darkBossPreloaded = false;  // ダーク・ナンバーの動きを読んだか
+function preloadBattle(charId, { boss = true } = {}) {
   loadBattleFont();
-  const sets = [BOSS_SPRITES.darknumber, HERO_SPRITES[charId]].filter(Boolean); // 使わないほうのあいぼうは読まない
-  const first = [...sets.map(s => s.poster), "background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit"];
+  const needBase = battleBasePreloaded !== charId;
+  const needBoss = boss && !darkBossPreloaded;
+  if (!needBase && !needBoss) return;
+  const sets = [];
+  if (needBase) { battleBasePreloaded = charId; if (HERO_SPRITES[charId]) sets.push(HERO_SPRITES[charId]); }
+  if (needBoss) { darkBossPreloaded = true; sets.push(BOSS_SPRITES.darknumber); }
+  const first = [...sets.map(s => s.poster)];
+  if (needBase) first.push("background", "desk_shelf", "desk_body", "boss_plate", "board", "button", "button_gold", "card", "card_locked", "plate", "spell_hint", "spell_erase2", "spell_shield", "spell_crit");
   const wait = first.map(n => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = UI(n); }));
   Promise.all(wait).then(() => {
     sets.forEach(s => loadSheet(s.idle.src));
-    ["button_ok", "button_ng", "board_tall"].forEach(n => { new Image().src = UI(n); });
+    if (needBase) ["button_ok", "button_ng", "board_tall"].forEach(n => { new Image().src = UI(n); });
     sets.forEach(s => ["attack", "hurt"].forEach(k => { if (s[k]) loadSheet(s[k].src); }));
   });
 }
