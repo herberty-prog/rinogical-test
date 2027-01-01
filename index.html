@@ -6008,7 +6008,7 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
             {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
               <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open} onClick={r.open ? () => onBoss(i) : undefined}>
                 <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
-                <span><b>{r.name}</b><em>{unitName}</em><small>{boss}</small></span>
+                <span><b>{r.name}</b><em style={unitName && unitName.length > 17 ? { fontSize: 13.5, letterSpacing: "-.3px" } : undefined}>{unitName}</em><small>{boss}</small></span>
               </button>); })}
           </div>
         </div>
