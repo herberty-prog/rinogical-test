@@ -294,8 +294,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
         {combo >= 2 && !mid && <Combo key={combo} n={combo} />}
-        {chance && phase === "answer" && <div className="bt-flag gold" style={{ right: 14, top: "calc(var(--top) + 148px)" }}>{t("chanceLabel")}</div>}
-        {pinch && phase === "answer" && <div className="bt-flag red" style={{ left: 168, bottom: 56 }}>{t("pinchLabel")}</div>}
+        {chance && phase === "answer" && <BattleFlag kind="chance" text={t("chanceLabel")} mid={mid} />}
+        {pinch && phase === "answer" && <BattleFlag kind="pinch" text={t("pinchLabel")} mid={mid} />}
         {guarded && <div className="bt-flag aqua" style={{ left: 20, top: "calc(var(--top) + 152px)", animation: "bt-dmg .3s ease .42s both" }}>{t("btShield")}</div>}
         {right && <div className="bt-dmg">{dmg}</div>}
         {right && <div className="bt-ok">{t("btRight")}</div>}
