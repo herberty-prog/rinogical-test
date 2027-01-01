@@ -6079,17 +6079,38 @@ const HERO_SPRITES = {
     attack: { src: "ruu_attack2", cols: 8, rows: 7, seq: [...range(0, 3), ...range(5, 51)], ms: (i) => 1000 / (i < 3 || i > 30 ? 60 : 30), box: [6.260, 0.500, 73.950, "367/426"] },
     hurt: { src: "ruu_hurt", rows: 5, seq: range(0, 26), ms: () => 1000 / 30, box: [-2.404, 0.500, 74.958, "372/384"] },
     lose: { src: "ruu_lose", cols: 8, rows: 8, seq: range(0, 57), ms: () => 1000 / 24, loop: 0, box: [8.116, 1.289, 56.112, "278/331"] }, // 最後のコマが最初につながる
-    win: { src: "ruu_win_jump2", cols: 8, rows: 5, seq: range(0, 39), ms: (i) => 1000 / (i < 10 || (i >= 16 && i < 26) ? 30 : 60), next: "land", box: [2.894, -7.175, 67.005, "367/536"] }, // 1回ジャンプ → land（着地）→ joy（つえを大きくふるのをくり返す）。足もとの影も絵に入っている
-    land: { src: "ruu_win_land2", cols: 8, rows: 7, seq: range(0, 49), ms: () => 1000 / 60, next: "joy", box: [2.485, -7.175, 67.822, "372/468"] },
+    win: { src: "ruu_win_jump3", cols: 8, rows: 8, seq: range(0, 57), ms: (i) => 1000 / (i < 10 || (i >= 16 && i < 26) ? 30 : 60), next: "land", box: [2.485, -7.175, 67.822, "372/536"] }, // 1回ジャンプ＋着地の沈みこみ → land（立ち上がり・小跳ね）→ joy（つえを大きくふるのをくり返す）。足もとの影も絵に入っている
+    land: { src: "ruu_win_land3", cols: 8, rows: 4, seq: range(0, 31), ms: () => 1000 / 60, next: "joy", box: [2.485, -7.175, 67.822, "372/468"] },
     joy: { src: "ruu_win_wave2", cols: 8, rows: 6, seq: range(0, 44), ms: () => 1000 / 30, loop: 0, box: [3.915, -6.912, 63.941, "351/455"] }, // 最後のコマが最初につながる
   },
 };
-/* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく */
+/* 動きの画像の読み込み。1回読んだら使い回す。ok になるまでは、軽い静止画（poster）を出しておく。
+   大きいシートは最初の1回描く瞬間に止まりやすいので、ImageBitmap化＋1pxだけ先に描いて展開を済ませておく */
 const SHEETS = {};
+let warmCtx = null;
+function warmSheet(src) {
+  try {
+    if (!warmCtx) { const c = document.createElement("canvas"); c.width = c.height = 1; warmCtx = c.getContext("2d"); }
+    if (warmCtx) warmCtx.drawImage(src, 0, 0, 1, 1, 0, 0, 1, 1);
+  } catch {}
+}
+function freeSheet(name) {
+  const s = SHEETS[name];
+  if (s && s.bm && s.bm.close) { try { s.bm.close(); } catch {} }
+  delete SHEETS[name];
+}
 function loadSheet(name) {
   if (SHEETS[name]) return SHEETS[name];
-  const im = new Image(), s = SHEETS[name] = { im, ok: false };
-  im.onload = () => { (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { s.ok = true; }); };
+  const im = new Image(), s = SHEETS[name] = { im, bm: null, ok: false };
+  im.onload = () => {
+    const ready = (bm) => {
+      if (SHEETS[name] !== s) { if (bm && bm.close) { try { bm.close(); } catch {} } return; }
+      s.bm = bm || null; warmSheet(s.bm || im); s.ok = true;
+    };
+    const fallback = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => ready(null));
+    if (typeof createImageBitmap === "function") createImageBitmap(im).then(ready, fallback);
+    else fallback();
+  };
   im.onerror = () => { delete SHEETS[name]; }; // 電波が切れたときは、次に使うときに読み直す
   im.src = UI(name);
   return s;
@@ -6106,33 +6127,42 @@ function Sprite({ set, act, delay = 0 }) {
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
     loadNext(set, act); // 続きの動き（win → land → joy）も先に読む
     const stay = set[act].loop != null || !!set[act].next; // win / lose は、読み終わるまで待ってから必ず入る
+    const actReady = () => { for (let k = act; k && set[k]; k = set[k].next) if (!loadSheet(set[k].src).ok) return false; return true; }; // 続き（win → land → joy）をすべて展開してから始め、再生途中の待ちや展開負荷を防ぐ
     let done = act === "idle";
-    if (stay && loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; }
-    ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
+    if (stay && actReady()) { done = true; cur = act; i = 0; }
+    if (!stay) ["idle", "attack", "hurt"].forEach(k => { if (set[k]) loadSheet(set[k].src); });
     const draw = () => {
+      if (stay && !done && !(SHEETS[set.idle.src] && SHEETS[set.idle.src].ok)) return; // 待ちの間、未読の idle をわざわざ読まない（posterのまま待つ）
       const a = set[cur], cv = box.current, sh = loadSheet(a.src);
       if (!cv || !sh.ok) return;
+      const src = sh.bm || sh.im;
+      const nw = sh.bm ? sh.bm.width : sh.im.naturalWidth, nh = sh.bm ? sh.bm.height : sh.im.naturalHeight;
       const n = a.cols || set.cols;
-      const w = Math.floor(sh.im.naturalWidth / n), h = Math.floor(sh.im.naturalHeight / a.rows), f = a.seq[i];
+      const w = Math.floor(nw / n), h = Math.floor(nh / a.rows), f = a.seq[i];
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (a.box && cv.dataset.cur !== cur) { cv.style.left = a.box[0] + "%"; cv.style.bottom = a.box[1] + "%"; cv.style.width = a.box[2] + "%"; cv.style.aspectRatio = a.box[3]; }
       cv.dataset.cur = cur;
       const g = cv.getContext("2d");
       g.clearRect(0, 0, w, h);
-      g.drawImage(sh.im, (f % n) * w, Math.floor(f / n) * h, w, h, 0, 0, w, h);
+      g.drawImage(src, (f % n) * w, Math.floor(f / n) * h, w, h, 0, 0, w, h);
       if (!shown) { shown = true; if (poster.current) poster.current.style.display = "none"; }
     };
     const tick = (now) => {
       let moved = !shown;
       if (!done && now >= from) {
-        if (loadSheet(set[act].src).ok) { done = true; cur = act; i = 0; last = now; moved = true; }
+        if (actReady()) { done = true; cur = act; i = 0; last = now; moved = true; }
         else if (!stay && now > from + 500) done = true; // まだ読めていなければ、その動きはとばす
       }
-      while (now - last >= set[cur].ms(i)) {
-        last += set[cur].ms(i); i++; moved = true;
+      while (now - last + 1.5 >= set[cur].ms(i)) {
+        const step = set[cur].ms(i);
+        last = now - last < step ? now : last + step; // 60Hzのわずかな揺らぎで2コマ分止まったり飛んだりするのを防ぐ
+        i++; moved = true;
         if (now - last > 1000) last = now; // 画面を離れて戻ったとき、早送りにしない
         if (i >= set[cur].seq.length) {
-          if (set[cur].next) { if (loadSheet(set[set[cur].next].src).ok) { delete SHEETS[set[cur].src]; cur = set[cur].next; i = 0; } else i = set[cur].seq.length - 1; } // 終わった動きの画像は手放す。続きを読み終わるまでは、最後のコマで待つ
+          if (set[cur].next) {
+            if (loadSheet(set[set[cur].next].src).ok) { freeSheet(set[cur].src); cur = set[cur].next; i = 0; }
+            else { i = set[cur].seq.length - 1; break; }
+          } // 終わった動きの画像は手放す。続きを読み終わるまでは、最後のコマで待つ
           else if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; }
         }
       }
