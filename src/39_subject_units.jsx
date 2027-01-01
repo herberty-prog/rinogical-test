@@ -160,9 +160,14 @@ const SHAKAI_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。宗教は事実だけを伝え、よしあしは言わないで。",
   },
   shochiiki: {
-    name: "世界の諸地域", bossName: "ワールド・イーター", tokens: ["EU", "ASEAN", "川", "山脈", "石油", "米", "€", "羊"],
+    name: "アジア州", bossName: "モンスーン・タイガー", tokens: ["季節風", "米", "ICT", "石油", "茶", "綿花", "ASEAN", "川"],
     gen: (lv) => genTableProblem(SHOCHIIKI_DATA, lv), explain: SHOCHIIKI_EXPLAIN_SYSTEM, localExplain: localExplainShochiiki,
-    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治的な意見は言わないで。",
+    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
+  },
+  europe: {
+    name: "ヨーロッパ州", bossName: "ユニオン・グリフォン", tokens: ["EU", "€", "偏西風", "小麦", "酪農", "川", "星", "風"],
+    gen: (lv) => genTableProblem(EUROPE_DATA, lv), explain: EUROPE_EXPLAIN_SYSTEM, localExplain: localExplainEurope,
+    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
   },
   africa: {
     name: "アフリカ州", bossName: "デザート・ライオン", tokens: ["砂漠", "川", "カカオ", "金", "銅", "石油", "AU", "草原"],
@@ -205,7 +210,7 @@ const SHAKAI_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、江戸幕府より後の話には立ち入らないで。",
   },
 };
-const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "africa", "kitaamerica", "minamiamerica", "oceania", "kodai", "chusei", "muromachi", "sengoku"];
+const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "europe", "africa", "kitaamerica", "minamiamerica", "oceania", "kodai", "chusei", "muromachi", "sengoku"];
 
 /* 試練の間（単元選択）の一覧。全教科が「科目→試練の間→バトル」（2026-11-21 フェーズ5-0〜）。
    units は単元の表（数学は MATH_UNITS）、keys は部屋の並び順、roomsKey は 40_i18n.jsx の部屋名リストのキー。 */
