@@ -169,6 +169,11 @@ const SHAKAI_UNITS = {
     gen: (lv) => genTableProblem(KITAAMERICA_DATA, lv), explain: KITAAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainKitaamerica,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。政治的な意見は言わないで。",
   },
+  minamiamerica: {
+    name: "南アメリカ州", bossName: "エメラルド・ジャガー", tokens: ["銅", "森", "牛", "大豆", "コーヒー", "赤道", "川", "祭"],
+    gen: (lv) => genTableProblem(MINAMIAMERICA_DATA, lv), explain: MINAMIAMERICA_EXPLAIN_SYSTEM, localExplain: localExplainMinamiamerica,
+    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。事実だけを伝え、政治的な意見やよしあしは言わないで。",
+  },
   kodai: {
     name: "古代", bossName: "エンシェント・クラウン", tokens: ["645", "710", "794", "土偶", "古墳", "仏", "都", "律令"],
     gen: (lv) => genTableProblem(KODAI_DATA, lv), explain: KODAI_EXPLAIN_SYSTEM, localExplain: localExplainKodai,
@@ -185,7 +190,7 @@ const SHAKAI_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。織田信長より後の話には立ち入らないで。",
   },
 };
-const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "kitaamerica", "kodai", "chusei", "muromachi"];
+const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "kitaamerica", "minamiamerica", "kodai", "chusei", "muromachi"];
 
 /* 試練の間（単元選択）の一覧。全教科が「科目→試練の間→バトル」（2026-11-21 フェーズ5-0〜）。
    units は単元の表（数学は MATH_UNITS）、keys は部屋の並び順、roomsKey は 40_i18n.jsx の部屋名リストのキー。 */
