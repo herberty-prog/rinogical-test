@@ -312,7 +312,7 @@ const tables = [
   ["DOUBUTSU_DATA", d => d.q], ["BUSSHITSU_DATA", d => d.q], ["KITAI_DATA", d => d.q], ["SUIYOUEKI_DATA", d => d.q], ["JOUTAI_DATA", d => d.q],
   ["HIKARI_DATA", d => d.q], ["OTO_DATA", d => d.q], ["CHIKARA_DATA", d => d.q],
   ["KAZAN_DATA", d => d.q], ["JISHIN_DATA", d => d.q], ["CHISOU_DATA", d => d.q],
-  ["NIHON_DATA", d => d.q], ["KANKYOU_DATA", d => d.q], ["SHOCHIIKI_DATA", d => d.q], ["KODAI_DATA", d => d.q], ["CHUSEI_DATA", d => d.q],
+  ["NIHON_DATA", d => d.q], ["KANKYOU_DATA", d => d.q], ["SHOCHIIKI_DATA", d => d.q], ["KODAI_DATA", d => d.q], ["CHUSEI_DATA", d => d.q], ["MUROMACHI_DATA", d => d.q],
 ];
 for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fails);
 

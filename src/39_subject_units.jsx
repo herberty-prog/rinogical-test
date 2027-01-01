@@ -170,12 +170,17 @@ const SHAKAI_UNITS = {
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。鎌倉時代より後の話には立ち入らないで。",
   },
   chusei: {
-    name: "中世", bossName: "ショーグン・ファントム", tokens: ["1192", "1221", "1467", "刀", "幕府", "元", "金閣", "銀閣"],
+    name: "武士と鎌倉幕府", bossName: "ショーグン・ファントム", tokens: ["1185", "1192", "1221", "刀", "幕府", "御恩", "奉公", "禅"],
     gen: (lv) => genTableProblem(CHUSEI_DATA, lv), explain: CHUSEI_EXPLAIN_SYSTEM, localExplain: localExplainChusei,
+    easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。元寇より後の話には立ち入らないで。",
+  },
+  muromachi: {
+    name: "モンゴルの襲来と室町", bossName: "テンペスト・マスク", tokens: ["1274", "1467", "元", "金閣", "銀閣", "能", "座", "一揆"],
+    gen: (lv) => genTableProblem(MUROMACHI_DATA, lv), explain: MUROMACHI_EXPLAIN_SYSTEM, localExplain: localExplainMuromachi,
     easier: "「もっとかんたんに」と言われました。その用語やできごとの覚え方を、別の切り口（言葉の意味、地図や年表でのイメージ、対になる知識とのセット、語呂合わせなど）から1つだけ選んで、いちばんやさしく説明して。同じ説明のくり返しは避けて。織田信長より後の話には立ち入らないで。",
   },
 };
-const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "kodai", "chusei"];
+const SHAKAI_UNIT_KEYS = ["sekai", "nihon", "kankyou", "shochiiki", "kodai", "chusei", "muromachi"];
 
 /* 試練の間（単元選択）の一覧。全教科が「科目→試練の間→バトル」（2026-11-21 フェーズ5-0〜）。
    units は単元の表（数学は MATH_UNITS）、keys は部屋の並び順、roomsKey は 40_i18n.jsx の部屋名リストのキー。 */
