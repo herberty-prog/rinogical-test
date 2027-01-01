@@ -5701,6 +5701,20 @@ function Combo({ n }) {
   );
 }
 
+/* 「あと一撃！」と「ピンチ！」の表示。コンボと同じ札なしの立体文字と光・火花（ピンチは赤） */
+function BattleFlag({ kind, text, mid }) {
+  return (
+    <div className={`bt-call ${kind}${mid ? " mid" : ""}`}>
+      <div className="in">
+        <i className="glow" />
+        <i className="flare" />
+        <i className="sp s1" /><i className="sp s2" /><i className="sp s3" /><i className="sp s4" /><i className="sp s5" /><i className="sp s6" />
+        <span className="tx" data-t={text}>{text}</span>
+      </div>
+    </div>
+  );
+}
+
 function BattleCss() {
   // 時計の部分の色を、バトルの間だけ石の部屋の色にする
   useEffect(() => {
@@ -5746,7 +5760,40 @@ function BattleCss() {
   @keyframes bt-combo{0%{transform:scale(2);opacity:0}55%{transform:scale(.9);opacity:1}100%{transform:none;opacity:1}}
   @keyframes bt-ray{to{transform:rotate(360deg)}}
   .bt-flag{position:absolute;z-index:4;padding:4px 14px;border-radius:7px;font-size:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.5)}
-  .bt-flag.gold{background:#e9b949;color:#3a2408}.bt-flag.red{background:#c92a35;color:#fff}.bt-flag.aqua{background:#8fd3d6;color:#17343a}
+  .bt-flag.aqua{background:#8fd3d6;color:#17343a}
+  .bt-call{position:absolute;z-index:4;isolation:isolate;pointer-events:none;white-space:nowrap}
+  .bt-call.chance{right:13px;top:calc(var(--top) + 144px);transform:rotate(-3deg)}
+  .bt-call.chance.mid{left:14px;right:auto;top:calc(var(--top) + 144px)}
+  .bt-call.pinch{left:13px;top:calc(var(--top) + 144px);transform:rotate(-3deg)}
+  .bt-call.pinch.mid{left:14px;top:auto;bottom:118px}
+  .bt-call .in{position:relative;display:inline-flex;align-items:center;justify-content:center;animation:bt-call-in .56s ease-out both}
+  .bt-call.chance .in{transform-origin:78% 50%}
+  .bt-call.pinch .in{transform-origin:22% 50%}
+  .bt-call .tx{position:relative;display:inline-block;line-height:1.05;font-weight:900;letter-spacing:.5px;font-size:26px;color:#43200b;-webkit-text-stroke:6.5px #43200b;filter:drop-shadow(0 3px 2px rgba(0,0,0,.78))}
+  .bt-call .tx:after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(#fffee8 12%,#ffe06a 42%,#e58a12 64%,#ffd554 88%)}
+  .bt-call .glow{position:absolute;inset:-20px -30px;z-index:-2;border-radius:50%;background:radial-gradient(closest-side,rgba(255,204,84,.8),rgba(255,148,36,.28) 54%,rgba(255,130,24,0));animation:bt-call-glow 2.2s ease-in-out infinite}
+  .bt-call .flare{position:absolute;left:-24px;right:-24px;top:50%;height:16px;margin-top:-8px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,250,210,.92),rgba(255,204,82,.35) 55%,rgba(255,190,60,0));animation:bt-call-glow 2.2s ease-in-out -.6s infinite}
+  .bt-call .sp{position:absolute;width:11px;height:11px;z-index:1;background:radial-gradient(#fffef0 28%,#ffd24c 72%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 4px rgba(255,206,70,.95));animation:bt-call-sp 2.1s ease-in-out infinite}
+  .bt-call .s1{left:-12px;top:-7px;width:14px;height:14px;animation-delay:0s}
+  .bt-call .s2{right:-11px;top:-9px;width:13px;height:13px;animation-delay:-.7s}
+  .bt-call .s3{left:18%;bottom:-9px;width:10px;height:10px;animation-delay:-1.3s}
+  .bt-call .s4{right:14%;bottom:-8px;width:11px;height:11px;animation-delay:-.35s}
+  .bt-call .s5{left:54%;top:-11px;width:10px;height:10px;animation-delay:-1.65s}
+  .bt-call .s6{left:-6px;bottom:-4px;width:8px;height:8px;animation-delay:-1s}
+  .bt-call.pinch .tx{font-size:21px;color:#3d070d;-webkit-text-stroke:5.5px #3d070d}
+  .bt-call.pinch .tx:after{background-image:linear-gradient(#ffece6 12%,#ff7a6b 42%,#cf1726 66%,#ff5247 88%)}
+  .bt-call.pinch .glow{inset:-16px -22px;background:radial-gradient(closest-side,rgba(235,38,54,.8),rgba(175,14,28,.28) 54%,rgba(160,10,20,0))}
+  .bt-call.pinch .flare{left:-16px;right:-16px;background:radial-gradient(closest-side,rgba(255,190,180,.82),rgba(235,38,54,.28) 55%,rgba(230,38,54,0))}
+  .bt-call.pinch .sp{background:radial-gradient(#ffece6 28%,#ff505d 72%);filter:drop-shadow(0 0 4px rgba(255,60,75,.95))}
+  @media (max-height:760px){
+    .bt-call.chance{top:calc(var(--top) + 128px);right:12px}
+    .bt-call.pinch{top:calc(var(--top) + 128px);left:11px}
+    .bt-call.chance .tx{font-size:19px;-webkit-text-stroke:5px #43200b}
+    .bt-call.pinch .tx{font-size:18px;-webkit-text-stroke:4.5px #3d070d}
+  }
+  @keyframes bt-call-in{0%{transform:scale(1.9);opacity:0}16%{transform:scale(1.7);opacity:1}44%{transform:scale(.88);opacity:1}66%{transform:scale(1.1);opacity:1}84%{transform:scale(.98);opacity:1}100%{transform:scale(1);opacity:1}}
+  @keyframes bt-call-glow{0%,100%{opacity:.52;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
+  @keyframes bt-call-sp{0%,100%{opacity:.55;transform:scale(.75) rotate(0deg)}50%{opacity:1;transform:scale(1.18) rotate(20deg)}}
   .bt-pinch{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 34px 9px #e0232f;animation:rino-pinch2 1.8s ease-in-out infinite}
   .bt-dmg{position:absolute;right:62px;bottom:190px;z-index:4;font-size:60px;line-height:1;color:#fff;-webkit-text-stroke:8px #b51f2d;paint-order:stroke fill;transform:rotate(-7deg);animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .58s both}
   .bt-ok{position:absolute;left:0;right:0;bottom:12px;padding-left:142px;text-align:center;z-index:4;font-size:34px;line-height:1.1;color:#b9f3d3;-webkit-text-stroke:7px #1f4a38;paint-order:stroke fill;animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .75s both}
@@ -6211,8 +6258,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
         {combo >= 2 && !mid && <Combo key={combo} n={combo} />}
-        {chance && phase === "answer" && <div className="bt-flag gold" style={{ right: 14, top: "calc(var(--top) + 148px)" }}>{t("chanceLabel")}</div>}
-        {pinch && phase === "answer" && <div className="bt-flag red" style={{ left: 168, bottom: 56 }}>{t("pinchLabel")}</div>}
+        {chance && phase === "answer" && <BattleFlag kind="chance" text={t("chanceLabel")} mid={mid} />}
+        {pinch && phase === "answer" && <BattleFlag kind="pinch" text={t("pinchLabel")} mid={mid} />}
         {guarded && <div className="bt-flag aqua" style={{ left: 20, top: "calc(var(--top) + 152px)", animation: "bt-dmg .3s ease .42s both" }}>{t("btShield")}</div>}
         {right && <div className="bt-dmg">{dmg}</div>}
         {right && <div className="bt-ok">{t("btRight")}</div>}
