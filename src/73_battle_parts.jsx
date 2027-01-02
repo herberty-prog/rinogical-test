@@ -1,16 +1,17 @@
 /* バトル画面の部品（2026-12-30 の新しい見た目）。画像は assets/ui/ の .webp。
    ・Sprite … コマ送りの動き（あいぼう・ボス）／ SpellCards … 魔法カード ／ ExplainPanel … 先生の解説 ／ BattleCss … この画面だけの見た目
    ・ボスやあいぼうの動きを足すときは、BOSS_SPRITES / HERO_SPRITES に1つ足す（コマは横 cols 枚ずつ並べた1枚の画像） */
-/* コマ送りの動き。idle はずっとくり返す（ボスは行って戻る。ミャオは最後が最初につながる）、attack と hurt は1回だけ再生して idle に戻る。
+/* コマ送りの動き。idle はずっとくり返す（ダーク・ナンバーもミャオも最後が最初につながる前進ループ）、attack と hurt は1回だけ再生して idle に戻る。
    loop があるもの（lose / joy）は、最後まで行ったら loop 番目から後ろをくり返す。next があるもの（win）は、最後まで行ったら next の動きへ移る。
    seq は「コマ番号の並び」、ms は1コマの長さ。cols は動きごとに変えてもよい */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const BOSS_SPRITES = {
   darknumber: {
-    poster: "darknumber_poster", cols: 6, // box＝[左, 下, 幅]（ふだんの体の大きさに対する％）と縦横比
-    idle: { src: "darknumber_idle", rows: 5, seq: [...range(0, 29), ...range(1, 28).reverse()], ms: () => 84, box: [-1.05, -1.21, 102.11, "582/506"] },
-    attack: { src: "darknumber_attack", rows: 4, seq: range(0, 23), ms: (i) => (i < 4 ? 40 : i < 12 ? 36 : i < 16 ? 85 : 42), box: [-18.6, -1.21, 138.95, "792/620"] },
-    hurt: { src: "darknumber_hurt", rows: 3, seq: range(0, 17), ms: (i) => (i < 5 ? 34 : i < 10 ? 100 : 48), box: [-12.63, -1.21, 127.02, "724/516"] },
+    poster: "darknumber_poster2", cols: 6, // box＝[左, 下, 幅]（ふだんの体の大きさに対する％）と縦横比
+    // 1秒30コマの前進ループ（1呼吸1.5秒・45コマ。まばたき用の11コマを45〜55番に持ち、3呼吸に1回＝4.5秒周期でまばたき）
+    idle: { src: "darknumber_idle2", cols: 8, rows: 7, seq: [...range(0, 44), ...range(0, 13), ...range(45, 55), ...range(25, 44), ...range(0, 44)], ms: () => 1000 / 30, box: [-1.05, -1.21, 102.11, "582/506"] },
+    attack: { src: "darknumber_attack2", cols: 7, rows: 4, seq: range(0, 26), ms: (i) => (i < 4 ? 40 : i < 12 ? 36 : i < 16 ? 85 : i < 24 ? 42 : 34), box: [-18.6, -1.21, 138.95, "792/620"] },
+    hurt: { src: "darknumber_hurt2", rows: 3, seq: range(0, 17), ms: (i) => (i < 5 ? 34 : i < 10 ? 100 : 48), box: [-12.63, -1.21, 127.02, "724/516"] },
   },
 };
 const HERO_SPRITES = {
@@ -73,9 +74,10 @@ function loadNext(set, act) {
 }
 /* 1コマずつ canvas に描く（大きい画像を背景にして動かすより、iPhoneの負担が軽い） */
 function Sprite({ set, act, delay = 0 }) {
-  const box = useRef(null), poster = useRef(null), idleAt = useRef(0);
+  const box = useRef(null), poster = useRef(null), idleAt = useRef(0), lastAt = useRef(0);
   useEffect(() => {
-    let cur = "idle", i = idleAt.current, last = performance.now(), raf, shown = false;
+    const t0 = performance.now();
+    let cur = "idle", i = idleAt.current, last = act === "idle" && lastAt.current && t0 - lastAt.current < 200 ? lastAt.current : t0, raf, shown = false;
     const from = last + (act === "idle" ? Infinity : delay); // delay の間は idle を続けてから act に入る
     loadNext(set, act); // 続きの動き（win → land → joy）も先に読む
     const stay = set[act].loop != null || !!set[act].next; // win / lose は、読み終わるまで待ってから必ず入る
@@ -118,7 +120,7 @@ function Sprite({ set, act, delay = 0 }) {
           else if (set[cur].loop != null) i = set[cur].loop; else { i = 0; cur = "idle"; }
         }
       }
-      if (cur === "idle") idleAt.current = i;
+      if (cur === "idle") { idleAt.current = i; lastAt.current = last; }
       if (moved) draw();
       raf = requestAnimationFrame(tick);
     };
