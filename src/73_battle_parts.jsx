@@ -137,6 +137,26 @@ function Sprite({ set, act, delay = 0 }) {
 const UI = (n) => assetUrl("ui/" + n + ".webp");
 /* 静止画ボスの先読みキャッシュと表示部品。transform だけで待機・攻撃・やられたを動かす。
    画像が読めなかったときはダーク・ナンバーへ自動で戻り、真っ白やエラーにしない */
+/* ボスごとの拡大倍率と右余白（案2：頭や角がHPの板の下のふちに少し重なる大きさ。HPの数字とバーは隠さない） */
+const BOSS_FIT = {
+  darknumber:                [1.04,   2],
+  boss_01_lost_meridian:     [1.09, -28],
+  boss_02_lost_archipelago:  [1.13, -34],
+  boss_03_storm_nomad:       [1.09, -28],
+  boss_04_monsoon_tiger:     [1.09, -23],
+  boss_05_union_griffon:     [1.05, -18],
+  boss_06_desert_lion:       [1.08, -28],
+  boss_07_tornado_bison:     [1.08, -29],
+  boss_08_emerald_jaguar:    [0.95,  -1],
+  boss_09_coral_shark:       [1.10, -28],
+  boss_10_ancient_crown:     [1.09, -28],
+  boss_11_clay_guardian:     [1.10, -29],
+  boss_12_crimson_dragon:    [1.11, -37],
+  boss_13_midnight_ogre:     [1.09, -27],
+  boss_14_shogun_phantom:    [1.07, -25],
+  boss_15_tempest_mask:      [1.09, -27],
+  boss_16_iron_samurai:      [1.10, -28],
+};
 const BOSS_IMGS = {};
 function preloadBossImg(name) {
   if (!name) return Promise.resolve();
@@ -255,32 +275,34 @@ function BattleCss() {
   .bt-root{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",system-ui,sans-serif;--top:calc(env(safe-area-inset-top, 0px) + var(--bar, 0px));--bot:env(safe-area-inset-bottom, 0px);margin:calc(-26px - var(--top)) -18px calc(-26px - var(--bot));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#2b1a11;color:#f4e6c8;font-weight:800;position:relative;overflow:hidden}
   .bt-root button{font-family:inherit;border:none;cursor:pointer;color:#4d3322;font-weight:900}
   .bt-stage{position:relative;flex:1 0 auto;overflow:hidden}
+  .bt-stage:not(.bt-class):not(.mid){min-height:max(calc(var(--top) + 402px), calc(100dvh - var(--bot) - 347px))}
   .bt-bg{position:absolute;left:50%;bottom:-352px;width:124%;min-width:492px;transform:translateX(-50%)}
   .bt-bg img{width:100%;display:block}
   .bt-bg i{position:absolute;width:150px;height:150px;margin:-75px;border-radius:50%;background:radial-gradient(rgba(255,180,80,.42),rgba(255,150,50,0) 66%);mix-blend-mode:screen;animation:bt-flicker 2.3s ease-in-out infinite}
   .bt-top{position:absolute;left:14px;right:14px;top:calc(var(--top) + 4px);display:flex;justify-content:space-between;z-index:3}
   .bt-back,.bt-coin{background:url(${UI("plate")}) center/100% 100%;height:36px;padding:0 15px;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#f4e6c8!important;text-shadow:0 1px 2px rgba(0,0,0,.7)}
-  .bt-boss-plate{position:absolute;left:50%;top:calc(var(--top) + 26px);width:100%;max-width:430px;aspect-ratio:1211/361;transform:translateX(-50%);background:url(${UI("boss_plate")}) center/100% 100%;z-index:2}
-  .bt-boss-name{position:absolute;left:24%;right:24%;top:16%;height:29%;display:flex;align-items:center;justify-content:center;white-space:nowrap;letter-spacing:.5px;text-shadow:0 2px 3px rgba(0,0,0,.8)}
-  .bt-boss-hp{position:absolute;left:17%;right:17%;top:59.5%;display:flex;justify-content:space-between;font-size:12px;color:#2a211a;text-shadow:0 1px 0 rgba(255,255,255,.18)}
+  .bt-boss-plate{position:absolute;left:0;right:0;margin:0 auto;top:calc(var(--top) + 26px);width:100%;max-width:430px;aspect-ratio:1211/361;pointer-events:none}
+  .bt-boss-plate:before{content:"";position:absolute;inset:0;background:url(${UI("boss_plate")}) center/100% 100%;z-index:2}
+  .bt-boss-name{position:absolute;left:24%;right:24%;top:16%;height:29%;display:flex;align-items:center;justify-content:center;white-space:nowrap;letter-spacing:.5px;text-shadow:0 2px 3px rgba(0,0,0,.8);z-index:4}
+  .bt-boss-hp{position:absolute;left:17%;right:17%;top:59.5%;display:flex;justify-content:space-between;font-size:12px;color:#2a211a;text-shadow:0 1px 0 rgba(255,255,255,.18);z-index:4}
   .bt-boss-hp span{background:rgba(30,24,20,.72);color:#f4e6c8;padding:0 6px;border-radius:4px;line-height:16px;text-shadow:none}
-  .bt-boss-bar{position:absolute;left:17%;right:17%;top:79%;height:9%}
-  .bt-boss{position:absolute;right:2px;bottom:54px;width:232px;aspect-ratio:570/494;z-index:1;transform-origin:70% 100%}
-  .bt-boss.mid{width:150px;bottom:44px;right:24px}
+  .bt-boss-bar{position:absolute;left:17%;right:17%;top:79%;height:9%;background:rgba(24,16,12,.72);border-radius:99px;z-index:4}
+  .bt-boss{--bh:clamp(190px, calc(100dvh - var(--top) - var(--bot) - 419px - min(100vw, 430px) * 361 / 1211), 244px);position:absolute;right:var(--br, 2px);bottom:46px;width:calc(var(--bh) * var(--bs, 1) * 570 / 494);height:calc(var(--bh) * var(--bs, 1));aspect-ratio:570/494;z-index:3;transform-origin:70% 100%}
+  .bt-boss.mid{width:150px;height:auto;bottom:44px;right:24px;z-index:1}
   .bt-boss-in{position:absolute;inset:0;transform-origin:55% 100%}
   .bt-boss-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;transform-origin:50% 100%;will-change:transform}
   .bt-boss-img.idle{animation:bt-boss-idle 3.2s ease-in-out infinite}
   .bt-boss-img.atk{animation:bt-boss-atk 1.1s ease-in-out}
   .bt-boss-img.hurt{animation:bt-boss-hurt .55s ease .55s}
   .bt-aura{position:absolute;inset:-14% -10%;border-radius:50%;background:radial-gradient(rgba(255,205,90,.6),rgba(255,190,60,0) 68%);animation:bt-flicker 1.6s ease-in-out infinite}
-  .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:2}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
+  .bt-hero{position:absolute;left:22px;bottom:112px;width:112px;z-index:3}.bt-hero.mid{width:84px;bottom:62px;left:166px;z-index:0}
   .bt-hero.sp{left:-2px;bottom:110px;width:176px}.bt-hero.sp.mid{left:128px;bottom:58px;width:128px}
   .bt-hero.sp .bt-shadow{left:18%;right:42%;bottom:-2%;height:12%}.bt-hero.sp .bt-bubble{inset:-9% 26% -9% -2%}
   .bt-hero img{width:100%;display:block;position:relative;transform-origin:50% 100%}
   .bt-shadow{position:absolute;left:4%;right:6%;bottom:-3%;height:15%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.62),rgba(0,0,0,0) 70%)}
-  .bt-token{position:absolute;z-index:2;font-size:21px;color:#b79be8;text-shadow:0 2px 0 #4a3277,0 3px 6px rgba(0,0,0,.6);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap}
-  .bt-token.t0{right:94%;top:36px}.bt-token.t1{right:96%;top:4px;font-size:18px}
-  .bt-combo{position:absolute;left:106px;top:calc(var(--top) + 160px);width:126px;height:70px;z-index:3;isolation:isolate;transform:rotate(-6deg);pointer-events:none}
+  .bt-token{position:absolute;z-index:4;font-size:22px;color:#c9b2f5;text-shadow:0 2px 0 #3f2769,0 3px 7px rgba(0,0,0,.78);animation:bt-breathe 2.6s ease-in-out infinite;white-space:nowrap;pointer-events:none}
+  .bt-token.t0{left:132px;top:calc(var(--top) + 148px)}.bt-token.t1{left:154px;top:calc(var(--top) + 180px);font-size:19px}
+  .bt-combo{position:absolute;left:110px;top:calc(var(--top) + 148px);width:126px;height:70px;z-index:5;isolation:isolate;transform:rotate(-6deg);pointer-events:none}
   .bt-combo .in{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:2px;animation:bt-combo .42s cubic-bezier(.2,1.5,.4,1) both}
   .bt-combo span{position:relative;line-height:1;font-weight:900;color:#43200b;-webkit-text-stroke:7px #43200b;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6))}
   .bt-combo span:after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;background:linear-gradient(#fffbe0 14%,#ffdc6a 42%,#e2901a 62%,#ffd255 86%);-webkit-background-clip:text;background-clip:text}
@@ -292,12 +314,12 @@ function BattleCss() {
   .bt-combo.lv4 span:after{background-image:linear-gradient(#fff6c8 12%,#ffcb45 38%,#f2641f 64%,#ffb43c 88%)}
   @keyframes bt-combo{0%{transform:scale(2);opacity:0}55%{transform:scale(.9);opacity:1}100%{transform:none;opacity:1}}
   @keyframes bt-ray{to{transform:rotate(360deg)}}
-  .bt-flag{position:absolute;z-index:4;padding:4px 14px;border-radius:7px;font-size:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.5)}
+  .bt-flag{position:absolute;z-index:6;padding:4px 14px;border-radius:7px;font-size:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.5)}
   .bt-flag.aqua{background:#8fd3d6;color:#17343a}
-  .bt-call{position:absolute;z-index:4;isolation:isolate;pointer-events:none;white-space:nowrap}
-  .bt-call.chance{right:13px;top:calc(var(--top) + 144px);transform:rotate(-3deg)}
+  .bt-call{position:absolute;z-index:6;isolation:isolate;pointer-events:none;white-space:nowrap}
+  .bt-call.chance{right:12px;top:calc(var(--top) + 148px);transform:rotate(-3deg)}
   .bt-call.chance.mid{left:14px;right:auto;top:calc(var(--top) + 144px)}
-  .bt-call.pinch{left:13px;top:calc(var(--top) + 144px);transform:rotate(-3deg)}
+  .bt-call.pinch{left:12px;top:calc(var(--top) + 148px);transform:rotate(-3deg)}
   .bt-call.pinch.mid{left:14px;top:auto;bottom:118px}
   .bt-call .in{position:relative;display:inline-flex;align-items:center;justify-content:center;animation:bt-call-in .56s ease-out both}
   .bt-call.chance .in{transform-origin:78% 50%}
@@ -322,27 +344,13 @@ function BattleCss() {
   @keyframes bt-call-glow{0%,100%{opacity:.52;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
   @keyframes bt-call-sp{0%,100%{opacity:.55;transform:scale(.75) rotate(0deg)}50%{opacity:1;transform:scale(1.18) rotate(20deg)}}
   .bt-pinch{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 34px 9px #e0232f;animation:rino-pinch2 1.8s ease-in-out infinite}
-  .bt-dmg{position:absolute;right:42px;bottom:256px;z-index:4;font-size:54px;line-height:1;color:#fff;-webkit-text-stroke:8px #b51f2d;paint-order:stroke fill;transform:rotate(-7deg);animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .58s both}
-  .bt-boss.mid ~ .bt-dmg{right:20px;bottom:130px;font-size:48px;-webkit-text-stroke-width:6.5px}
-  .bt-ok{position:absolute;left:0;right:0;bottom:12px;padding-left:142px;text-align:center;z-index:4;font-size:34px;line-height:1.1;color:#b9f3d3;-webkit-text-stroke:7px #1f4a38;paint-order:stroke fill;animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .75s both}
+  .bt-dmg{position:absolute;right:24px;top:calc(var(--top) + 162px);z-index:6;font-size:54px;line-height:1;color:#fff;-webkit-text-stroke:8px #b51f2d;paint-order:stroke fill;transform:rotate(-7deg);animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .58s both}
+  .bt-boss.mid ~ .bt-dmg{top:auto;right:20px;bottom:130px;font-size:48px;-webkit-text-stroke-width:6.5px}
+  .bt-ok{position:absolute;left:0;right:0;bottom:12px;padding-left:142px;text-align:center;z-index:6;font-size:34px;line-height:1.1;color:#b9f3d3;-webkit-text-stroke:7px #1f4a38;paint-order:stroke fill;animation:bt-dmg .4s cubic-bezier(.2,1.6,.4,1) .75s both}
   @media (max-height:825px), (display-mode:standalone) and (max-height:880px){
-    .bt-boss:not(.mid){width:196px;bottom:48px;right:2px}
-    .bt-token.t0{right:96%;top:32px;font-size:19px}
-    .bt-token.t1{right:98%;top:2px;font-size:16px}
-    .bt-combo{left:108px;top:calc(var(--top) + 148px);width:94px;height:48px}
-    .bt-combo .n{font-size:40px}
-    .bt-combo.lv3 .n{font-size:44px}
-    .bt-combo.lv4 .n{font-size:48px}
-    .bt-combo .w{font-size:14px;margin-bottom:5px}
-    .bt-combo span{-webkit-text-stroke-width:5px}
-    .bt-call.chance:not(.mid){top:calc(var(--top) + 148px);right:10px}
-    .bt-call.pinch:not(.mid){top:calc(var(--top) + 148px);left:11px}
-    .bt-call.chance .tx{font-size:20px;-webkit-text-stroke:5px #43200b}
-    .bt-call.pinch .tx{font-size:18px;-webkit-text-stroke:4.5px #3d070d}
-    .bt-dmg{right:14px;bottom:212px;font-size:42px;-webkit-text-stroke-width:6px}
     .bt-boss.mid ~ .bt-dmg{right:16px;bottom:118px;font-size:44px;-webkit-text-stroke-width:6px}
   }
-  .bt-me{position:absolute;left:12px;bottom:12px;width:150px;height:66px;padding:8px 13px 0;box-sizing:border-box;background:url(${UI("plate")}) center/100% 100%;z-index:3;text-shadow:0 1px 2px rgba(0,0,0,.8);font-size:12px}
+  .bt-me{position:absolute;left:12px;bottom:12px;width:150px;height:66px;padding:8px 13px 0;box-sizing:border-box;background:url(${UI("plate")}) center/100% 100%;z-index:4;text-shadow:0 1px 2px rgba(0,0,0,.8);font-size:12px}
   .bt-me{transition:bottom .25s ease}.bt-me.up{bottom:46px}
   .bt-me.small{height:46px;width:134px;padding-top:7px}
   .bt-row{display:flex;justify-content:space-between;white-space:nowrap}
@@ -352,7 +360,7 @@ function BattleCss() {
   .bt-mp i.on{background:radial-gradient(circle at 35% 30%,#fff0b0,#f0a020 45%,#a85a08);box-shadow:0 0 6px rgba(255,180,60,.7)}
   .bt-desk{position:relative;z-index:5;flex:0 0 auto}
   .bt-shelf{position:relative;height:84px;margin-top:-2px;background:url(${UI("desk_shelf")}) center/100% 100%;display:flex;justify-content:center;align-items:flex-end}
-  .bt-body{background:url(${UI("desk_body")}) center/100% 100%;padding:7px 20px calc(var(--bot) + 8px);min-height:240px;box-sizing:border-box}
+  .bt-body{background:url(${UI("desk_body")}) center/100% 100%;padding:7px 20px calc(var(--bot) + 8px);min-height:calc(265px + var(--bot));box-sizing:border-box}
   .bt-cards{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:5px;max-width:420px;margin:0 auto}
   .bt-card{flex:1;height:112px;background:url(${UI("card")}) center/100% 100%;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
   .bt-card img{height:44px;max-width:60px;object-fit:contain;margin-bottom:auto;margin-top:2px}
@@ -406,7 +414,7 @@ function BattleCss() {
   @keyframes bt-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes bt-cast{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(16px) rotate(8deg)}100%{transform:none}}
   @keyframes bt-hit{0%,100%{filter:none;transform:none}8%,18%{filter:brightness(2.6);transform:translateX(10px) scale(1.08,.9)}45%{filter:none;transform:translateX(16px) scale(.94,1.05)}72%{transform:translateX(-6px) scale(1.03,.97)}}
-  .bt-shot{position:absolute;left:140px;bottom:176px;width:30px;height:30px;z-index:4;opacity:0;background:radial-gradient(#fff,#ffe58a 40%,rgba(255,200,60,0) 72%);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 0 8px #ffd56b);animation:bt-shot .2s ease-in .37s}
+  .bt-shot{position:absolute;left:140px;bottom:176px;width:30px;height:30px;z-index:6;opacity:0;background:radial-gradient(#fff,#ffe58a 40%,rgba(255,200,60,0) 72%);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 0 8px #ffd56b);animation:bt-shot .2s ease-in .37s}
   .bt-spark{position:absolute;left:45%;top:48%;width:11px;height:11px;border-radius:3px;opacity:0;z-index:5;animation:bt-spark .55s ease-out .57s}
   .bt-bubble{position:absolute;inset:-12% -10%;border-radius:50%;z-index:3;background:radial-gradient(rgba(143,211,214,0) 55%,rgba(143,211,214,.45) 70%,rgba(200,245,245,.75) 71%,rgba(143,211,214,0) 73%);animation:bt-breathe 2s ease-in-out infinite}
   .bt-stage.shake{animation:bt-shake .4s ease .42s}
@@ -420,8 +428,8 @@ function BattleCss() {
   @keyframes bt-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(10px) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
   @keyframes bt-lunge{0%{transform:none}30%{transform:translateX(-46px) scale(1.12)}100%{transform:none}}
   @keyframes bt-boss-idle{0%,100%{transform:rotate(-1.4deg) scale(1,1)}25%{transform:rotate(0deg) scale(1.018,.984)}50%{transform:rotate(1.4deg) scale(1,1)}75%{transform:rotate(0deg) scale(.99,1.016)}}
-  @keyframes bt-boss-atk{0%,100%{transform:none}20%{transform:translateX(5%) rotate(3deg) scale(1.03,.95)}38%{transform:translateX(-34%) translateY(-3%) rotate(-6deg) scale(1.08,.96)}52%{transform:translateX(-29%) rotate(-4deg) scale(1.04,.98)}82%{transform:translateX(2.5%) rotate(1.5deg)}}
-  @keyframes bt-boss-hurt{0%,100%{transform:none}15%{transform:translateX(5.5%) rotate(4deg) scale(.94,1.05)}32%{transform:translateX(-4.5%) rotate(-3.5deg) scale(1.03,.97)}50%{transform:translateX(3.5%) rotate(2.5deg)}68%{transform:translateX(-2.5%) rotate(-1.5deg)}84%{transform:translateX(1.5%) rotate(.8deg)}}
+  @keyframes bt-boss-atk{0%,100%{transform:none}20%{transform:translateX(5%) rotate(3deg) scale(1.03,.95)}38%{transform:translateX(-34%) rotate(-5deg) scale(1.07,.96)}52%{transform:translateX(-29%) rotate(-4deg) scale(1.04,.98)}82%{transform:translateX(2.5%) rotate(1.5deg)}}
+  @keyframes bt-boss-hurt{0%,100%{transform:none}15%{transform:translateX(5.5%) rotate(3.5deg) scale(1.03,.96)}32%{transform:translateX(-4.5%) rotate(-3deg) scale(1.02,.98)}50%{transform:translateX(3.5%) rotate(2.5deg)}68%{transform:translateX(-2.5%) rotate(-1.5deg)}84%{transform:translateX(1.5%) rotate(.8deg)}}
   @keyframes bt-shake{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
   @keyframes bt-rise{0%{transform:translateY(60px);opacity:0}100%{transform:none;opacity:1}}
   @keyframes bt-dmg{0%{transform:scale(.2);opacity:0}100%{opacity:1}}

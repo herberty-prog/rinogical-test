@@ -264,7 +264,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
     <div className="bt-root">
       <BattleCss />
       {/* ---- 舞台 ---- */}
-      <div className={"bt-stage" + (strike ? " shake" : "")} style={{ minHeight: mid ? "calc(var(--top) + 312px)" : "calc(var(--top) + 402px)" }}>
+      <div className={"bt-stage" + (mid ? " mid" : "") + (strike ? " shake" : "")} style={mid ? { minHeight: "calc(var(--top) + 312px)" } : undefined}>
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /><i style={{ left: "93%", top: "50.5%", animationDelay: "-1.3s" }} /></div>
         <div className="bt-top">
           <button className="rino-btn bt-back" onClick={onHome}>{t("btBack")}</button>
@@ -275,8 +275,8 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           <div className="bt-boss-hp"><span>{t("bossHP")}</span><span>{bossHP}/{BOSS_HP}</span></div>
           <div className="bt-boss-bar"><Gauge pct={bossHP / BOSS_HP} color="#c8415a" delay=".56s" /></div>
         </div>
-        <div className={"bt-boss" + (mid ? " mid" : "")}>
-          {!mid && combo < 2 && meta.tokens.filter(n => n.length < 3).slice(0, 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
+        {(() => { const f = !mid && (BOSS_FIT[meta.bossImg || "darknumber"] || BOSS_FIT.darknumber); return (
+        <div className={"bt-boss" + (mid ? " mid" : "")} style={f ? { "--bs": f[0], "--br": f[1] + "px" } : undefined}>
           <div className="bt-shadow" />
           {chance && !defeated && <div className="bt-aura" />}
           <div className="bt-boss-in" style={{ animation: defeated ? "bt-flashhit .3s ease .55s, rino-defeat 1.2s ease .75s both" : bossHit ? "bt-flashhit .3s ease .55s" : undefined }}>
@@ -285,7 +285,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
               : <Sprite set={BOSS_SPRITES.darknumber} act={strike ? "attack" : right ? "hurt" : "idle"} delay={right ? 550 : 0} />}
           </div>
           {right && Array.from({ length: 10 }, (_, i) => <i key={"s" + i} className="bt-spark" style={{ "--a": `${i * 36 + 10}deg`, "--d": `${70 + (i % 3) * 26}px`, background: ["#ffd56b", "#fff", "#b9f3d3"][i % 3] }} />)}
-        </div>
+        </div>); })()}
         {right && <div className="bt-shot" />}
         <div className={"bt-hero" + (sprite ? " sp" : "") + (mid ? " mid" : "")}>
           <div className="bt-shadow" />
@@ -294,6 +294,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
           {sprite ? <Sprite set={sprite} act={right ? "attack" : strike && !guarded && sprite.hurt ? "hurt" : "idle"} delay={strike ? 420 : 0} />
             : <img src={heroSrc} alt="" style={{ filter: crit ? "drop-shadow(0 0 9px #ffd56b)" : undefined, animation: right ? "bt-cast .5s ease" : wrong ? "rino-sad .7s ease" : "bt-breathe 3s ease-in-out infinite" }} />}
         </div>
+        {subjectKey === "math" && !mid && combo < 2 && meta.tokens.filter(n => n.length < 3).slice(0, 2).map((n, i) => <span key={i} className={"bt-token t" + i}>{n}</span>)}
         {combo >= 2 && !mid && <Combo key={combo} n={combo} />}
         {chance && phase === "answer" && <BattleFlag kind="chance" text={t("chanceLabel")} mid={mid} />}
         {pinch && phase === "answer" && <BattleFlag kind="pinch" text={t("pinchLabel")} mid={mid} />}
