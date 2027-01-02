@@ -37,7 +37,7 @@ function preloadHall() {
   im.src = UI("hall");
 }
 
-function SubjectHome({ char, coins, subjects, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
+function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
   const [go, setGo] = useState(-1); // 押した扉の番号（近づく演出の間だけ）
   const timer = useRef(null), soonTimer = useRef(null);
@@ -78,8 +78,11 @@ function SubjectHome({ char, coins, subjects, nickname, onMath, onEnglish, onKok
           </React.Fragment>); })}
       </div>
       <div className="bt-top">
-        <span className="bt-coin">{nickname}</span>
-        <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
+        <span className="bt-coin hl-nick">{nickname}</span>
+        <div className="hl-top-r">
+          {onGrimoire && <button className="rino-btn hl-book" onClick={onGrimoire}><BookIcon size={15} />{t("grimoireBtn")}</button>}
+          <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
+        </div>
       </div>
       <div className={"hl-hero" + (sprite ? " sp" : "")}>
         {sprite ? <Sprite set={sprite} act="idle" /> : <img src={assetUrl(char?.img)} alt="" />}
@@ -93,6 +96,10 @@ function SubjectHome({ char, coins, subjects, nickname, onMath, onEnglish, onKok
 function HallCss() {
   return <style>{`
   .hl-root{height:100vh;height:100dvh;min-height:0;background:#1b1512}
+  .hl-nick{max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hl-top-r{display:flex;align-items:center;gap:6px}
+  .bt-root .hl-book{height:36px;padding:0 13px;background:url(${UI("button_gold")}) center/100% 100%;display:inline-flex;align-items:center;gap:5px;font-size:13.5px;color:#4d3322;text-shadow:0 1px 0 rgba(255,255,255,.55);filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));white-space:nowrap}
+  .bt-root .hl-book:active{transform:translateY(2px) scale(.97)}
   .hl-fit{position:absolute;left:50%;bottom:0;width:max(100%,56.25vh);width:max(100%,56.25dvh);aspect-ratio:${HALL_W}/${HALL_H};translate:-50% 0}
   .hl-fit.go{transform:scale(2.5);transition:transform .45s cubic-bezier(.5,0,.8,.5)}
   .hl-img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -118,7 +125,7 @@ function HallCss() {
 }
 
 /* ---------- ホーム（試練の間）---------- */
-function Home({ char, level, prog, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
+function Home({ char, level, prog, rooms: roomMap, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
   const [devOpen, setDevOpen] = useState(false);
   const picking = useRef(false);
   const alive = useRef(true);
@@ -165,12 +172,24 @@ function Home({ char, level, prog, coins, nickname, onBoss, onBack, subjectKey =
         <div className="bt-plank" />
         <div className="bt-body">
           <div className="hm-list">
-            {rooms.map((r, i) => { const [unitName, boss] = String(r.sub).split(/\s*\/\s*/); return (
+            {rooms.map((r, i) => {
+              const [unitName, boss] = String(r.sub).split(/\s*\/\s*/);
+              const rec = r.open ? normRoom(roomMap && roomMap[roomId(subjectKey, R.keys[i])]) : null;
+              const gold = rec ? isGoldRoom(rec) : false;
+              return (
               <button key={i} className={"rino-btn hm-room" + (r.open ? "" : " off")} disabled={!r.open}
                 onClick={r.open ? () => pickRoom(i) : undefined}>
                 <span className="hm-no">{r.open ? i + 1 : <Lock size={20} />}</span>
-                <span><b>{r.name}</b><em style={unitName && unitName.length > 17 ? { fontSize: 13.5, letterSpacing: "-.3px" } : undefined}>{unitName}</em><small>{boss}</small></span>
-              </button>); })}
+                <span className="hm-info">
+                  <span className="hm-room-head">
+                    <b>{r.name}</b>
+                    {rec && <span className={"hm-flames" + (gold ? " gold" : "")}><FlameRow flames={rec.f} size={13} /></span>}
+                  </span>
+                  <em style={unitName && unitName.length > 17 ? { fontSize: 13.5, letterSpacing: "-.3px" } : undefined}>{unitName}</em>
+                  <small>{boss}</small>
+                </span>
+              </button>);
+            })}
           </div>
         </div>
       </div>
@@ -208,6 +227,10 @@ function RoomsCss() {
   .hm-room{width:100%;box-sizing:border-box;min-height:82px;background:none;border-style:solid!important;border-width:13px 16px!important;border-image:url(${UI("button")}) 46 54 46 54 fill stretch!important;padding:0 2px;display:flex;align-items:center;gap:12px;text-align:left;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
   .hm-room:active{transform:translateY(3px) scale(.99)}.hm-room.off{filter:brightness(.55) saturate(.5)}
   .hm-no{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff3cf;background:radial-gradient(circle at 36% 28%,color-mix(in srgb,rgb(var(--c)) 70%,#fff),color-mix(in srgb,rgb(var(--c)) 72%,#201030) 52%,color-mix(in srgb,rgb(var(--c)) 38%,#120a1c));box-shadow:0 0 0 3px #8a5a34,0 0 0 4px #4b2c16,inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 2px 2px rgba(0,0,0,.5)}
+  .hm-info{flex:1;min-width:0}
+  .hm-room-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .hm-flames{flex:none;display:inline-flex;align-items:center;padding:2px 5px;border-radius:999px;background:rgba(77,51,34,.08)}
+  .hm-flames.gold{background:linear-gradient(180deg,#fff3bd,#f7d36f);box-shadow:0 0 0 1.5px #d4961a,0 0 7px rgba(255,195,55,.65)}
   .hm-room b{display:block;font-size:18px;line-height:1.3}.hm-room em{display:block;font-style:normal;font-size:15px;line-height:1.35;color:#6b3f8f}.hm-room small{display:block;font-size:12px;line-height:1.35;color:#8a5a3a}
   .bt-lesson .bt-body{padding:6px 14px calc(var(--bot) + 14px)}
   `}</style>;

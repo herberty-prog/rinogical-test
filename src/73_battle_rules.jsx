@@ -57,6 +57,86 @@ function addXp(cur, gain = XP_PER_HIT) {
   }
   return { level, xp };
 }
+
+/* 魔導書と灯火のルール（判定はここ1か所にまとめる）。決定は docs/game-design.md */
+const FLAME_WAIT_DAYS = 7; // 3個目の灯火までに必要な日数（2個目がともった日から7日以上）
+// 並び順の番号ではなく、変わらない部屋IDで記録する
+function roomId(subjectKey, unitKey) {
+  return `${subjectKey}_${unitKey}`;
+}
+// 端末の現地日付（YYYY-MM-DD。UTCは使わず、日本時間の夜0時で変わる）
+function localDateStr(now = new Date()) {
+  const d = now instanceof Date ? now : new Date(now);
+  if (isNaN(d.getTime())) return "1970-01-01";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// YYYY-MM-DD 同士の日数差（b - a）。夏時間や時差の影響を受けないよう日付の整数で比べる
+function dateDiffDays(a, b) {
+  const pa = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(a || ""));
+  const pb = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b || ""));
+  if (!pa || !pb) return null;
+  return Math.round((Date.UTC(+pb[1], +pb[2] - 1, +pb[3]) - Date.UTC(+pa[1], +pa[2] - 1, +pa[3])) / 86400000);
+}
+function normRoom(rec) {
+  const src = rec && typeof rec === "object" ? rec : {};
+  const arr = Array.isArray(src.f) ? src.f : [];
+  return {
+    f: [!!arr[0], !!arr[1], !!arr[2], !!arr[3]],
+    d1: typeof src.d1 === "string" ? src.d1 : null,
+    d2: typeof src.d2 === "string" ? src.d2 : null,
+  };
+}
+function flameCount(rec) {
+  return normRoom(rec).f.filter(Boolean).length;
+}
+function isGoldRoom(rec) {
+  return flameCount(rec) === 4;
+}
+// 3個目の灯火まであと何日か（2個目がともっていて3個目がまだの時だけ 1〜7 を返す。それ以外は 0）
+function flame3WaitDays(rec, today = localDateStr()) {
+  const r = normRoom(rec);
+  if (!r.f[1] || r.f[2]) return 0;
+  const diff = dateDiffDays(r.d2, today);
+  if (diff === null) return 0;
+  const elapsed = Math.max(0, diff); // 端末の日付が前に戻っていても安全に扱う
+  return elapsed >= FLAME_WAIT_DAYS ? 0 : FLAME_WAIT_DAYS - elapsed;
+}
+// 勝った時に呼ぶ：更新後の部屋記録 next、新しくともった灯火の番号配列 lit（0〜3）、今回金色になったか becameGold
+function applyRoomWin(rec, { misses = 0, today = localDateStr() } = {}) {
+  const prev = normRoom(rec);
+  const f = [...prev.f];
+  let d1 = prev.d1, d2 = prev.d2;
+  const lit = [];
+  if (!f[0]) {
+    // 1個目：はじめて勝つ
+    f[0] = true;
+    d1 = today;
+    lit.push(0);
+  } else if (!f[1]) {
+    // 2個目：1個目がともった日とは別の日に勝つ（日付が前に戻っていても消さない・エラーにしない）
+    const diff1 = dateDiffDays(d1, today);
+    if (diff1 !== null && diff1 >= 1) {
+      f[1] = true;
+      d2 = today;
+      lit.push(1);
+    }
+  } else if (!f[2]) {
+    // 3個目：2個目がともった日から7日以上あけて勝つ
+    const diff2 = dateDiffDays(d2, today);
+    if (diff2 !== null && diff2 >= FLAME_WAIT_DAYS) {
+      f[2] = true;
+      lit.push(2);
+    }
+  }
+  // 4個目：1問もまちがえずに勝つ（いつでもよい。1〜3個目と同じバトルでも可）
+  if (!f[3] && misses === 0) {
+    f[3] = true;
+    lit.push(3);
+  }
+  const next = { f, d1, d2 };
+  const becameGold = !isGoldRoom(prev) && isGoldRoom(next);
+  return { next, lit, becameGold };
+}
 // 消す選択肢を n 個えらぶ。正解は絶対にえらばない
 function pickWrong(choices, problem, n) {
   return shuffle(choices.filter(c => !sameAns(c, problem))).slice(0, n);

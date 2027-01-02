@@ -424,6 +424,33 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
   if (aMulti.level !== 3 || aMulti.xp !== 0) fails.push("1回で2つ以上レベルアップする計算がおかしい");
   const aHigh = addXp({ level: 10, xp: 28 }, 5);
   if (aHigh.level !== 11 || aHigh.xp !== 3) fails.push("Lv10→11のレベルアップ計算がおかしい");
+  // 魔導書と灯火のルール（73_battle_rules.jsx）：日付差・4つの灯火・金色・日付巻き戻り
+  const applyWin = get("applyRoomWin"), waitDays = get("flame3WaitDays"), isGold = get("isGoldRoom"), diffDays = get("dateDiffDays");
+  if (diffDays("2027-01-02", "2027-01-03") !== 1 || diffDays("2027-01-03", "2027-01-10") !== 7 || diffDays("2027-01-03", "2027-01-02") !== -1)
+    fails.push("dateDiffDays の日数計算がおかしい");
+  // (d) はじめての勝利がノーミスなら1個目と4個目がいっしょにともる
+  const wFirstNoMiss = applyWin(null, { misses: 0, today: "2027-01-02" });
+  if (wFirstNoMiss.lit.join() !== "0,3" || wFirstNoMiss.next.d1 !== "2027-01-02" || wFirstNoMiss.becameGold)
+    fails.push("初勝利ノーミスで1個目と4個目が同時にともらない");
+  // (a) 同じ日に2回勝っても2個目はともらない
+  const wSameDay = applyWin(wFirstNoMiss.next, { misses: 1, today: "2027-01-02" });
+  if (wSameDay.lit.length !== 0 || wSameDay.next.f[1]) fails.push("同じ日の2勝目で2個目がともってしまった");
+  // 端末の日付が前に戻っていても灯火は消えずエラーも出ない
+  const wBackDate = applyWin(wFirstNoMiss.next, { misses: 1, today: "2027-01-01" });
+  if (wBackDate.lit.length !== 0 || !wBackDate.next.f[0] || !wBackDate.next.f[3]) fails.push("日付が前に戻った時の灯火判定がおかしい");
+  // (b) 翌日（夜0時をまたいで）勝つと2個目がともる
+  const wNextDay = applyWin(wSameDay.next, { misses: 1, today: "2027-01-03" });
+  if (wNextDay.lit.join() !== "1" || wNextDay.next.d2 !== "2027-01-03") fails.push("別の日勝利で2個目がともらない");
+  // (c) 2個目から6日後ではともらず（あと1日）、7日後で3個目がともり金色になる
+  if (waitDays(wNextDay.next, "2027-01-09") !== 1) fails.push("3個目待ち（6日後）の残り日数が1日でない");
+  const wDay6 = applyWin(wNextDay.next, { misses: 1, today: "2027-01-09" });
+  if (wDay6.lit.length !== 0 || wDay6.next.f[2]) fails.push("2個目から6日後で3個目がともってしまった");
+  if (waitDays(wNextDay.next, "2027-01-10") !== 0) fails.push("2個目から7日後の残り日数が0日でない");
+  const wDay7 = applyWin(wDay6.next, { misses: 1, today: "2027-01-10" });
+  if (wDay7.lit.join() !== "2" || !isGold(wDay7.next) || !wDay7.becameGold) fails.push("7日後の勝利で3個目・金色にならない");
+  // 金色になった後にもう一度勝っても becameGold は false、灯火は消えない
+  const wAfterGold = applyWin(wDay7.next, { misses: 0, today: "2027-01-01" });
+  if (wAfterGold.becameGold || !isGold(wAfterGold.next)) fails.push("金色達成後の再勝利判定がおかしい");
 }
 
 // ボス画像の存在チェック：社会16部屋は全員分のファイル（assets/ui/<bossImg>.webp）があること。ほか教科も bossImg があれば確かめる

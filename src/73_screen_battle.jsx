@@ -39,7 +39,7 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   // MPと魔法（ルールは 73_battle_rules.jsx）
   const [spellLv] = useState(() => topLevel(player.subjects)); // バトル開始時の最高レベル。途中で上がった分は次のバトルから
   const [startLv] = useState(() => prog.level);               // バトル開始時のこの教科のレベル（勝利画面のお祝い用）
-  const gained = useRef({ coins: 0, xp: 0 });                 // このバトルでもらったコインとXP
+  const gained = useRef({ coins: 0, xp: 0, misses: 0 });      // このバトルでもらったコイン・XP・まちがえた回数
   const [mp, setMp] = useState(0);
   const [dmg, setDmg] = useState(0);             // 直前にあたえたダメージ（画面に出す数字）
   const [strike, setStrike] = useState(false);   // まちがえた直後、ボスが襲ってくる間（終わったら解説に切りかわる）
@@ -149,9 +149,14 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
         return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
       });
       if (nb <= 0) {
-        winTimer.current = setTimeout(() => onWin({ topLv0: spellLv, lv0: startLv, coins: gained.current.coins, xp: gained.current.xp }), 2500);
+        const winDay = localDateStr(); // 日付は勝った時点で決める（端末の現地日付）
+        winTimer.current = setTimeout(() => onWin({
+          topLv0: spellLv, lv0: startLv, coins: gained.current.coins, xp: gained.current.xp,
+          misses: gained.current.misses, day: winDay,
+        }), 2500);
       } // とどめの演出が終わってから
     } else {
+      gained.current.misses += 1;
       setMood("sad");
       setStrike(true); strikeTimer.current = setTimeout(() => setStrike(false), 1250);
       if (shield) { setShield(false); setGuarded(true); } // 盾：ダメージ0、コンボも切れない

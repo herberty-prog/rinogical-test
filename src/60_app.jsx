@@ -4,8 +4,10 @@ export default function Rinogical() {
   const [tip] = useState(() => { const a = t("tips"); return a[rint(0, a.length - 1)]; });
   const [character, setCharacter] = useState(null);
   const [nickname, setNickname] = useState("");
-  // coins は全科目共通。level/xp は科目ごと（数学・英語…）に分けて持つ
-  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } } });
+  // coins は全科目共通。level/xp は科目ごと、rooms は部屋IDごとの灯火記録（古いセーブでも空オブジェクトで読める）
+  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } }, rooms: {} });
+  const roomsRef = useRef({});
+  roomsRef.current = player.rooms || {};
   const [subject, setSubject] = useState("math"); // いまプレイ中の科目
   const [unit, setUnit] = useState("seifu");       // いまの単元（数学：正負の数 / 文字式 … 国語：漢字 …）
   const [battleRes, setBattleRes] = useState(null); // 勝ったバトルの記録（開始時レベル・もらったコインとXP）
@@ -62,7 +64,8 @@ export default function Rinogical() {
             shakai: { level: 1, xp: 0 },
           };
         }
-        setPlayer({ coins: data.coins ?? 0, subjects });
+        const rooms = data.rooms && typeof data.rooms === "object" ? data.rooms : {};
+        setPlayer({ coins: data.coins ?? 0, subjects, rooms });
         setScreen("home"); // 続きから
       } else {
         setScreen("character"); // 新規：初期設定へ
@@ -83,6 +86,7 @@ export default function Rinogical() {
       characterAccent: ch.accent || null,
       coins: player.coins,
       subjects: player.subjects,
+      rooms: player.rooms || {},
       // 互換用（古い形式しか見ない処理があっても困らないように、数学の値を残す）
       level: (player.subjects.math || {}).level ?? 1,
       xp: (player.subjects.math || {}).xp ?? 0,
@@ -121,16 +125,24 @@ export default function Rinogical() {
         )}
         {screen === "tutorial" && <Tutorial char={character} nickname={nickname} onStart={() => setScreen("home")} />}
         {screen === "home" && <SubjectHome char={character} coins={player.coins} subjects={player.subjects} nickname={nickname}
+          onGrimoire={() => setScreen("grimoire")}
           onMath={() => { setSubject("math"); setScreen("trials"); }}
           onEnglish={() => { setSubject("english"); setScreen("trials"); }}
           onKokugo={() => { setSubject("kokugo"); setScreen("trials"); }}
           onRika={() => { setSubject("rika"); setScreen("trials"); }}
           onShakai={() => { setSubject("shakai"); setScreen("trials"); }} />}
-        {screen === "trials" && <Home char={character} level={prog.level} prog={prog} coins={player.coins} nickname={nickname} subjectKey={subject}
+        {screen === "grimoire" && <Grimoire rooms={player.rooms} onBack={() => setScreen("home")} />}
+        {screen === "trials" && <Home char={character} level={prog.level} prog={prog} rooms={player.rooms} coins={player.coins} nickname={nickname} subjectKey={subject}
           onBoss={(i) => { const R = SUBJECT_ROOMS[subject] || SUBJECT_ROOMS.math; setUnit(R.keys[i] || R.keys[0]); setBattleReturn("trials"); setScreen("battle"); }} onBack={() => setScreen("home")} />}
         {screen === "battle" && (
           <Battle char={character} player={player} setPlayer={setPlayer} subjectKey={subject} unitKey={unit} prog={prog} nickname={nickname}
-            onWin={(res) => { setBattleRes(res); setScreen("victory"); }} onHome={() => setScreen(battleReturn)} />
+            onWin={(res) => {
+              const id = roomId(subject, unit);
+              const r = applyRoomWin(roomsRef.current[id], { misses: res.misses, today: res.day });
+              setPlayer(pl => ({ ...pl, rooms: { ...(pl.rooms || {}), [id]: r.next } }));
+              setBattleRes({ ...res, roomId: id, lit: r.lit, becameGold: r.becameGold, roomRec: r.next });
+              setScreen("victory");
+            }} onHome={() => setScreen(battleReturn)} />
         )}
         {screen === "victory" && <Victory char={character} level={prog.level} prog={prog} battleRes={battleRes}
           learned={!battleRes ? [] : newSpells(battleRes.topLv0, topLevel(player.subjects))}
