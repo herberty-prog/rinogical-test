@@ -5304,6 +5304,32 @@ const STR = {
     flameLitMany: (n) => `灯火が${n}個ともった！`,
     cardBecameGold: "カードが金色になった！",
     flameGoldSub: "4つの灯火がそろったよ",
+    // きょうの掲示板
+    boardBtn: "きょうの掲示板",
+    boardTitle: "きょうの掲示板",
+    boardDateOf: (y, m, d, w) => `${y}年${m}月${d}日（${w}）のお題`,
+    boardDow: ["日", "月", "火", "水", "木", "金", "土"],
+    boardProg: (n) => `達成 ${n}/3`,
+    boardRewardHint: "3個達成で +100コイン＆スタンプ",
+    boardRewardDone: "ごほうび受取済！",
+    boardAllTitle: "きょうのお題 ぜんぶ達成！",
+    boardAllSub: "スタンプ1こ ＆ コイン +100 をもらったよ",
+    boardTags: { review: "復習", unwon: "まだの部屋", weak: "苦手", extra: "おすすめ" },
+    boardReviewNote: (d) => `${d}日ぶりのおさらい`,
+    boardUnwonNote: "まだ勝っていない部屋",
+    boardWeakNote: (pct) => `正答率 ${pct}%・じっくり見直そう`,
+    boardExtraNote: "もう一回ちょうせんしてみよう",
+    boardGo: "挑戦 →",
+    boardClearedStamp: "クリア！",
+    boardCalTitle: (y, m) => `${y}年${m}月 スタンプ帳`,
+    boardStampsTotal: (n) => `累計 ${n}こ`,
+    boardClearOneTitle: "きょうの掲示板 お題クリア！",
+    boardClearOneSub: (n) => `きょうの達成 ${n}/3`,
+    boardAllVictoryTitle: "きょうの掲示板 ぜんぶ達成！",
+    backToBoardBtn: "掲示板にもどる",
+    boardPrevMonth: "前の月",
+    boardNextMonth: "次の月",
+    boardStampLabel: "スタンプ",
   },
   en: {
     // ここに英語を追加すると英語版になります（未訳のキーは日本語が出ます）。
@@ -5637,10 +5663,12 @@ function Rinogical() {
   const [tip] = useState(() => { const a = t("tips"); return a[rint(0, a.length - 1)]; });
   const [character, setCharacter] = useState(null);
   const [nickname, setNickname] = useState("");
-  // coins は全科目共通。level/xp は科目ごと、rooms は部屋IDごとの灯火記録（古いセーブでも空オブジェクトで読める）
-  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } }, rooms: {} });
+  // coins は全科目共通。level/xp は科目ごと、rooms は部屋IDごとの記録、board はきょうの掲示板（古いセーブでも安全に読める）
+  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } }, rooms: {}, board: null });
   const roomsRef = useRef({});
   roomsRef.current = player.rooms || {};
+  const boardRef = useRef(null);
+  boardRef.current = player.board || null;
   const [subject, setSubject] = useState("math"); // いまプレイ中の科目
   const [unit, setUnit] = useState("seifu");       // いまの単元（数学：正負の数 / 文字式 … 国語：漢字 …）
   const [battleRes, setBattleRes] = useState(null); // 勝ったバトルの記録（開始時レベル・もらったコインとXP）
@@ -5698,7 +5726,8 @@ function Rinogical() {
           };
         }
         const rooms = data.rooms && typeof data.rooms === "object" ? data.rooms : {};
-        setPlayer({ coins: data.coins ?? 0, subjects, rooms });
+        const board = ensureTodayBoard(data.board, rooms);
+        setPlayer({ coins: data.coins ?? 0, subjects, rooms, board });
         setScreen("home"); // 続きから
       } else {
         setScreen("character"); // 新規：初期設定へ
@@ -5720,11 +5749,22 @@ function Rinogical() {
       coins: player.coins,
       subjects: player.subjects,
       rooms: player.rooms || {},
+      board: player.board || null,
       // 互換用（古い形式しか見ない処理があっても困らないように、数学の値を残す）
       level: (player.subjects.math || {}).level ?? 1,
       xp: (player.subjects.math || {}).xp ?? 0,
     });
   }, [player, nickname, character]);
+
+  // ホームや掲示板を開いた時、日付が変わっていれば今日のお題3個を確定させる（同じ日は変わらない）
+  useEffect(() => {
+    if (screen !== "home" && screen !== "board") return;
+    const today = localDateStr();
+    const cur = boardRef.current;
+    if (cur && cur.day === today && Array.isArray(cur.items) && cur.items.length === 3) return;
+    const nextBoard = ensureTodayBoard(cur, roomsRef.current, today);
+    setPlayer(pl => ({ ...pl, board: nextBoard }));
+  }, [screen]);
 
   const font = { fontFamily: "'Hiragino Maru Gothic ProN','Yu Gothic UI','M PLUS Rounded 1c',system-ui,sans-serif" };
   const baseGrad = `radial-gradient(1200px 500px at 50% -10%, ${C.bg2}, ${C.bg0} 70%)`;
@@ -5757,13 +5797,17 @@ function Rinogical() {
             onNext={() => setScreen("tutorial")} />
         )}
         {screen === "tutorial" && <Tutorial char={character} nickname={nickname} onStart={() => setScreen("home")} />}
-        {screen === "home" && <SubjectHome char={character} coins={player.coins} subjects={player.subjects} nickname={nickname}
+        {screen === "home" && <SubjectHome char={character} coins={player.coins} subjects={player.subjects} board={player.board} nickname={nickname}
+          onBoard={() => setScreen("board")}
           onGrimoire={() => setScreen("grimoire")}
           onMath={() => { setSubject("math"); setScreen("trials"); }}
           onEnglish={() => { setSubject("english"); setScreen("trials"); }}
           onKokugo={() => { setSubject("kokugo"); setScreen("trials"); }}
           onRika={() => { setSubject("rika"); setScreen("trials"); }}
           onShakai={() => { setSubject("shakai"); setScreen("trials"); }} />}
+        {screen === "board" && <Board char={character} board={player.board} rooms={player.rooms} coins={player.coins}
+          onPlay={(sk, uk) => { setSubject(sk); setUnit(uk); setBattleReturn("board"); setScreen("battle"); }}
+          onBack={() => setScreen("home")} />}
         {screen === "grimoire" && <Grimoire rooms={player.rooms} onBack={() => setScreen("home")} />}
         {screen === "trials" && <Home char={character} level={prog.level} prog={prog} rooms={player.rooms} coins={player.coins} nickname={nickname} subjectKey={subject}
           onBoss={(i) => { const R = SUBJECT_ROOMS[subject] || SUBJECT_ROOMS.math; setUnit(R.keys[i] || R.keys[0]); setBattleReturn("trials"); setScreen("battle"); }} onBack={() => setScreen("home")} />}
@@ -5772,14 +5816,30 @@ function Rinogical() {
             onWin={(res) => {
               const id = roomId(subject, unit);
               const r = applyRoomWin(roomsRef.current[id], { misses: res.misses, today: res.day });
-              setPlayer(pl => ({ ...pl, rooms: { ...(pl.rooms || {}), [id]: r.next } }));
-              setBattleRes({ ...res, roomId: id, lit: r.lit, becameGold: r.becameGold, roomRec: r.next });
+              const nextRooms = { ...(roomsRef.current || {}), [id]: r.next };
+              const b = applyBoardWin(boardRef.current, { id, rooms: nextRooms, today: res.day });
+              setPlayer(pl => ({
+                ...pl,
+                coins: pl.coins + b.bonusCoins,
+                rooms: { ...(pl.rooms || {}), [id]: r.next },
+                board: b.next,
+              }));
+              setBattleRes({
+                ...res,
+                roomId: id,
+                lit: r.lit,
+                becameGold: r.becameGold,
+                roomRec: r.next,
+                board: { cleared: b.cleared, allClear: b.allClear, bonusCoins: b.bonusCoins, doneCount: b.doneCount },
+              });
               setScreen("victory");
             }} onHome={() => setScreen(battleReturn)} />
         )}
         {screen === "victory" && <Victory char={character} level={prog.level} prog={prog} battleRes={battleRes}
           learned={!battleRes ? [] : newSpells(battleRes.topLv0, topLevel(player.subjects))}
-          coins={player.coins} nickname={nickname} onHome={() => setScreen(battleReturn)} />}
+          coins={player.coins} nickname={nickname}
+          backLabel={battleReturn === "board" ? t("backToBoardBtn") : t("backToTrialsBtn")}
+          onHome={() => setScreen(battleReturn)} />}
       </div>
     </div>
   );
@@ -5954,7 +6014,7 @@ function preloadHall() {
   im.src = UI("hall");
 }
 
-function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEnglish, onKokugo, onRika, onShakai }) {
+function SubjectHome({ char, coins, subjects, board, nickname, onBoard, onGrimoire, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
   const [go, setGo] = useState(-1); // 押した扉の番号（近づく演出の間だけ）
   const timer = useRef(null), soonTimer = useRef(null);
@@ -5996,11 +6056,30 @@ function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEn
       </div>
       <div className="bt-top">
         <span className="bt-coin hl-nick">{nickname}</span>
-        <div className="hl-top-r">
-          {onGrimoire && <button className="rino-btn hl-book" onClick={onGrimoire}><BookIcon size={15} />{t("grimoireBtn")}</button>}
-          <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
-        </div>
+        <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
       </div>
+      {(onBoard || onGrimoire) && (() => {
+        const b = board && board.day === localDateStr() ? normBoard(board) : null;
+        const doneN = b ? b.done.length : 0;
+        const allDone = b && b.items.length === 3 && doneN >= 3;
+        return (
+          <div className="hl-menu">
+            {onBoard && (
+              <button className="rino-btn hl-btn" onClick={onBoard}>
+                <BoardIcon size={15} />
+                <span>{t("boardBtn")}</span>
+                <span className={"hl-pill" + (allDone ? " ok" : "")}>{allDone ? "✓" : `${doneN}/3`}</span>
+              </button>
+            )}
+            {onGrimoire && (
+              <button className="rino-btn hl-btn" onClick={onGrimoire}>
+                <BookIcon size={15} />
+                <span>{t("grimoireBtn")}</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
       <div className={"hl-hero" + (sprite ? " sp" : "")}>
         {sprite ? <Sprite set={sprite} act="idle" /> : <img src={assetUrl(char?.img)} alt="" />}
       </div>
@@ -6013,10 +6092,12 @@ function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEn
 function HallCss() {
   return <style>{`
   .hl-root{height:100vh;height:100dvh;min-height:0;background:#1b1512}
-  .hl-nick{max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hl-top-r{display:flex;align-items:center;gap:6px}
-  .bt-root .hl-book{height:36px;padding:0 13px;background:url(${UI("button_gold")}) center/100% 100%;display:inline-flex;align-items:center;gap:5px;font-size:13.5px;color:#4d3322;text-shadow:0 1px 0 rgba(255,255,255,.55);filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));white-space:nowrap}
-  .bt-root .hl-book:active{transform:translateY(2px) scale(.97)}
+  .hl-nick{max-width:156px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hl-menu{position:absolute;left:14px;right:14px;top:calc(var(--top) + 46px);z-index:4;display:flex;gap:8px}
+  .bt-root .hl-btn{flex:1;height:40px;padding:0 12px;background:url(${UI("button_gold")}) center/100% 100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:#4d3322;text-shadow:0 1px 0 rgba(255,255,255,.55);filter:drop-shadow(0 3px 5px rgba(0,0,0,.6));white-space:nowrap}
+  .bt-root .hl-btn:active{transform:translateY(2px) scale(.97)}
+  .hl-pill{font-size:11.5px;line-height:1.1;padding:2px 7px;border-radius:999px;background:#7c471b;color:#fff4d0;text-shadow:none}
+  .hl-pill.ok{background:#1f7a53;color:#fff}
   .hl-fit{position:absolute;left:50%;bottom:0;width:max(100%,56.25vh);width:max(100%,56.25dvh);aspect-ratio:${HALL_W}/${HALL_H};translate:-50% 0}
   .hl-fit.go{transform:scale(2.5);transition:transform .45s cubic-bezier(.5,0,.8,.5)}
   .hl-img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -6707,10 +6788,27 @@ function dateDiffDays(a, b) {
 function normRoom(rec) {
   const src = rec && typeof rec === "object" ? rec : {};
   const arr = Array.isArray(src.f) ? src.f : [];
+  const d1 = typeof src.d1 === "string" ? src.d1 : null;
+  const d2 = typeof src.d2 === "string" ? src.d2 : null;
+  const lastWin = typeof src.lastWin === "string" ? src.lastWin : (d2 || d1 || null);
+  const ok = Math.max(0, Math.floor(Number(src.ok) || 0));
+  const ng = Math.max(0, Math.floor(Number(src.ng) || 0));
   return {
     f: [!!arr[0], !!arr[1], !!arr[2], !!arr[3]],
-    d1: typeof src.d1 === "string" ? src.d1 : null,
-    d2: typeof src.d2 === "string" ? src.d2 : null,
+    d1,
+    d2,
+    lastWin,
+    ok,
+    ng,
+  };
+}
+// 1問答えるたびに部屋ごとの正解数・不正解数を記録する（灯火や勝利記録には触れない）
+function applyRoomAnswer(rec, correct) {
+  const prev = normRoom(rec);
+  return {
+    ...prev,
+    ok: prev.ok + (correct ? 1 : 0),
+    ng: prev.ng + (correct ? 0 : 1),
   };
 }
 function flameCount(rec) {
@@ -6760,9 +6858,153 @@ function applyRoomWin(rec, { misses = 0, today = localDateStr() } = {}) {
     f[3] = true;
     lit.push(3);
   }
-  const next = { f, d1, d2 };
+  const lastWin = (!prev.lastWin || (dateDiffDays(prev.lastWin, today) ?? 0) >= 0) ? today : prev.lastWin;
+  const next = { f, d1, d2, lastWin, ok: prev.ok, ng: prev.ng };
   const becameGold = !isGoldRoom(prev) && isGoldRoom(next);
   return { next, lit, becameGold };
+}
+
+/* きょうの掲示板のルール（お題3枠の選定・達成・ごほうび判定をここ1か所にまとめる）。決定は docs/game-design.md */
+const BOARD_REVIEW_DAYS = 7;
+const BOARD_REWARD_COINS = 100;
+function allRoomList() {
+  const out = [];
+  const subKeys = ["math", "english", "kokugo", "rika", "shakai"];
+  for (const sk of subKeys) {
+    const R = SUBJECT_ROOMS[sk];
+    if (!R) continue;
+    for (let i = 0; i < R.keys.length; i++) {
+      const uk = R.keys[i];
+      out.push({ id: roomId(sk, uk), sub: sk, unit: uk, idx: i });
+    }
+  }
+  return out;
+}
+function dayHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function normBoard(b) {
+  const src = b && typeof b === "object" ? b : {};
+  const stampDays = Array.isArray(src.stampDays)
+    ? [...new Set(src.stampDays.filter(s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s)))].sort()
+    : [];
+  const stamps = Math.max(stampDays.length, Math.floor(Number(src.stamps) || 0));
+  const items = Array.isArray(src.items) ? src.items.filter(x => x && typeof x.id === "string" && typeof x.sub === "string" && typeof x.unit === "string") : [];
+  const done = Array.isArray(src.done) ? [...new Set(src.done.filter(s => typeof s === "string"))] : [];
+  return {
+    day: typeof src.day === "string" ? src.day : null,
+    items,
+    done,
+    rewarded: !!src.rewarded,
+    stamps,
+    stampDays,
+  };
+}
+// 毎日3つのお題（1:復習 2:まだの部屋 3:苦手）を重複なしで選ぶ。該当がない枠は他条件で埋める
+function pickDailyBoard(rooms, today = localDateStr()) {
+  const all = allRoomList();
+  const entries = all.map(rm => {
+    const r = normRoom(rooms && rooms[rm.id]);
+    const total = r.ok + r.ng;
+    const rate = total > 0 ? r.ok / total : null;
+    const revDays = r.f[0] && r.lastWin ? dateDiffDays(r.lastWin, today) : null;
+    return { ...rm, rec: r, total, rate, revDays };
+  });
+  // 1. 復習：勝ったことがあり最後の勝利から7日以上（古い順）
+  const reviewCands = entries
+    .filter(e => e.rec.f[0] && e.revDays !== null && e.revDays >= BOARD_REVIEW_DAYS)
+    .sort((a, b) => (b.revDays - a.revDays) || (dayHash(today + ":rev:" + a.id) - dayHash(today + ":rev:" + b.id)));
+  // 2. まだの部屋：一度も勝っていない部屋（日ごとに変わる並び）
+  const unwonCands = entries
+    .filter(e => !e.rec.f[0])
+    .sort((a, b) => dayHash(today + ":new:" + a.id) - dayHash(today + ":new:" + b.id));
+  // 3. 苦手：正答率が低い部屋（誤答が1問以上ある部屋を優先。正答率が低い順→誤答が多い順）
+  const weakCands = entries
+    .filter(e => e.total > 0 && e.rec.ng > 0)
+    .sort((a, b) => (a.rate - b.rate) || (b.rec.ng - a.rec.ng) || (dayHash(today + ":weak:" + a.id) - dayHash(today + ":weak:" + b.id)));
+  // 補助プール：勝ったことのある部屋（古い順）＆全室（日替わり順）
+  const olderWon = entries
+    .filter(e => e.rec.f[0])
+    .sort((a, b) => ((b.revDays ?? -1) - (a.revDays ?? -1)) || (dayHash(today + ":old:" + a.id) - dayHash(today + ":old:" + b.id)));
+  const anyRate = entries
+    .filter(e => e.total > 0)
+    .sort((a, b) => (a.rate - b.rate) || (dayHash(today + ":any:" + a.id) - dayHash(today + ":any:" + b.id)));
+  const anyAll = entries.slice().sort((a, b) => dayHash(today + ":all:" + a.id) - dayHash(today + ":all:" + b.id));
+
+  const used = new Set();
+  const usedSubs = new Set();
+  const pickFrom = (list, reason, preferDiffSub = false) => {
+    let found = preferDiffSub ? list.find(e => !used.has(e.id) && !usedSubs.has(e.sub)) : null;
+    if (!found) found = list.find(e => !used.has(e.id));
+    if (!found) return null;
+    used.add(found.id);
+    usedSubs.add(found.sub);
+    return {
+      id: found.id,
+      sub: found.sub,
+      unit: found.unit,
+      reason,
+      days: reason === "review" && found.revDays !== null ? found.revDays : null,
+      rate: reason === "weak" && found.rate !== null ? Math.round(found.rate * 100) : null,
+    };
+  };
+
+  const slots = [
+    { slot: "review", order: [[reviewCands, "review", false], [weakCands, "weak", false], [unwonCands, "unwon", true], [olderWon, "extra", false], [anyAll, "extra", true]] },
+    { slot: "unwon",  order: [[unwonCands, "unwon", true], [reviewCands, "review", false], [weakCands, "weak", false], [olderWon, "extra", false], [anyAll, "extra", true]] },
+    { slot: "weak",   order: [[weakCands, "weak", false], [reviewCands, "review", false], [unwonCands, "unwon", true], [anyRate, "weak", false], [olderWon, "extra", false], [anyAll, "extra", true]] },
+  ];
+  const items = [];
+  for (const s of slots) {
+    let picked = null;
+    for (const [list, reason, diffSub] of s.order) {
+      picked = pickFrom(list, reason, diffSub);
+      if (picked) break;
+    }
+    if (picked) items.push({ slot: s.slot, ...picked });
+  }
+  return items;
+}
+// 今日のお題を返す。同じ日のうちは変えず、日付が変わったら新しくする（持ち越し・ペナルティなし）
+function ensureTodayBoard(board, rooms, today = localDateStr()) {
+  const b = normBoard(board);
+  const validIds = new Set(allRoomList().map(r => r.id));
+  if (b.day === today && b.items.length === 3 && b.items.every(it => validIds.has(it.id))) {
+    return b;
+  }
+  const items = pickDailyBoard(rooms, today);
+  return {
+    day: today,
+    items,
+    done: [],
+    rewarded: b.stampDays.includes(today),
+    stamps: b.stamps,
+    stampDays: b.stampDays,
+  };
+}
+// バトルに勝った時に呼ぶ：今日のお題達成と、3個ぜんぶ達成のごほうび（スタンプ1個＋コイン+100、1日1回）を判定
+function applyBoardWin(board, { id, rooms, today = localDateStr() } = {}) {
+  const cur = ensureTodayBoard(board, rooms, today);
+  const isTarget = cur.items.some(it => it.id === id);
+  if (!isTarget) return { next: cur, cleared: false, allClear: false, bonusCoins: 0, doneCount: cur.done.length };
+  const alreadyDone = cur.done.includes(id);
+  const done = alreadyDone ? cur.done : [...cur.done, id];
+  const allDone = cur.items.length === 3 && cur.items.every(it => done.includes(it.id));
+  let rewarded = cur.rewarded, stamps = cur.stamps, stampDays = cur.stampDays, bonusCoins = 0, allClear = false;
+  if (allDone && !rewarded && !stampDays.includes(today)) {
+    rewarded = true;
+    stamps += 1;
+    stampDays = [...stampDays, today].sort();
+    bonusCoins = BOARD_REWARD_COINS;
+    allClear = true;
+  }
+  const next = { ...cur, done, rewarded, stamps, stampDays };
+  return { next, cleared: !alreadyDone, allClear, bonusCoins, doneCount: done.length };
 }
 // 消す選択肢を n 個えらぶ。正解は絶対にえらばない
 function pickWrong(choices, problem, n) {
@@ -6929,7 +7171,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
         const nextCur = addXp(cur, XP_PER_HIT);
-        return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
+        const rid = roomId(subjectKey, unitKey);
+        const nextRoom = applyRoomAnswer(pl.rooms && pl.rooms[rid], true);
+        return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur }, rooms: { ...(pl.rooms || {}), [rid]: nextRoom } };
       });
       if (nb <= 0) {
         const winDay = localDateStr(); // 日付は勝った時点で決める（端末の現地日付）
@@ -6940,6 +7184,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       } // とどめの演出が終わってから
     } else {
       gained.current.misses += 1;
+      setPlayer(pl => {
+        const rid = roomId(subjectKey, unitKey);
+        const nextRoom = applyRoomAnswer(pl.rooms && pl.rooms[rid], false);
+        return { ...pl, rooms: { ...(pl.rooms || {}), [rid]: nextRoom } };
+      });
       setMood("sad");
       setStrike(true); strikeTimer.current = setTimeout(() => setStrike(false), 1250);
       if (shield) { setShield(false); setGuarded(true); } // 盾：ダメージ0、コンボも切れない
@@ -7167,33 +7416,36 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
    土台（石の部屋・木の机・札・紙）はバトルの BattleCss を使い、ここでは勝ちの光と並べ方だけを足す */
 const WIN_SPARKS = [[8, 0], [17, 2.1], [26, 3.4], [35, 1.2], [45, 2.8], [56, .5], [65, 3.1], [74, 1.7], [83, 2.5], [92, .9]]; // のぼる光の粒 [左からの％, 始まりのずれ（秒）]
 
-function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], onHome }) {
+function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], backLabel, onHome }) {
   const sprite = char && HERO_SPRITES[char.id]; // 勝ちの動きがあるキャラは、コマ送りで動かす
   const moves = !!(sprite && sprite.win);
   const xpInfo = xpProgress(prog || { level, xp: 0 });
-  const earnedCoins = battleRes ? battleRes.coins : 0;
+  const boardHit = battleRes && battleRes.board && battleRes.board.cleared ? battleRes.board : null;
+  const earnedCoins = (battleRes ? battleRes.coins : 0) + (boardHit ? boardHit.bonusCoins : 0);
   const earnedXp = battleRes ? battleRes.xp : 0;
   const lvFrom = battleRes ? battleRes.lv0 : xpInfo.level;
   const lvUp = xpInfo.level > lvFrom;
   const lit = (battleRes && Array.isArray(battleRes.lit)) ? battleRes.lit : [];
   const becameGold = !!(battleRes && battleRes.becameGold);
   const roomRec = battleRes && battleRes.roomRec ? normRoom(battleRes.roomRec) : null;
-  const packed = lvUp && learned.length > 0 && lit.length > 0;
+  const celebs = (lvUp ? 1 : 0) + (learned.length > 0 ? 1 : 0) + (lit.length > 0 ? 1 : 0) + (boardHit ? 1 : 0);
+  const packed = celebs >= 3;
+  const extra = celebs >= 4;
   const litNames = lit.map(idx => t("flameShort")[idx]).filter(Boolean).join("・");
   return (
     <div className="bt-root vc-root">
       <BattleCss /><VictoryCss />
-      <div className={"bt-stage vc-stage" + (packed ? " packed" : "")}>
+      <div className={"bt-stage vc-stage" + (packed ? " packed" : "") + (extra ? " extra" : "")}>
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
         <div className="vc-rays" /><div className="vc-glow" />
         {WIN_SPARKS.map(([x, d], i) => <b key={i} className="vc-spark" style={{ left: x + "%", animationDelay: `-${d}s` }} />)}
         <h2 className="vc-title">{t("sealBroken")}</h2>
-        <div className={"vc-hero" + (moves ? " sp" : "") + (packed ? " packed" : "")}>
+        <div className={"vc-hero" + (moves ? " sp" : "") + (packed ? " packed" : "") + (extra ? " extra" : "")}>
           {!moves && <div className="bt-shadow" />}
           {moves ? <Sprite set={sprite} act="win" /> : <img src={assetUrl(char?.img)} alt="" />}
         </div>
       </div>
-      <div className={"bt-desk bt-lesson vc-desk" + (packed ? " packed" : "")}>
+      <div className={"bt-desk bt-lesson vc-desk" + (packed ? " packed" : "") + (extra ? " extra" : "")}>
         <div className="bt-plank" />
         <div className="bt-body">
           <div className="bt-paper vc-paper">
@@ -7221,6 +7473,15 @@ function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], 
                 </div>
               </div>
             )}
+            {boardHit && (
+              <div className={"vc-board" + (boardHit.allClear ? " all" : "")}>
+                <BoardIcon size={18} />
+                <div className="vc-board-tx">
+                  <b>{boardHit.allClear ? t("boardAllVictoryTitle") : t("boardClearOneTitle")}</b>
+                  <small>{boardHit.allClear ? t("boardAllSub") : t("boardClearOneSub", boardHit.doneCount)}</small>
+                </div>
+              </div>
+            )}
             <div className="vc-xp">
               <div className="vc-xp-head">
                 <span className="vc-xp-lv"><Star size={14} color="#c98014" fill="#ffd56b" />{t("lvLabel", xpInfo.level)}</span>
@@ -7242,7 +7503,7 @@ function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], 
               <div><b>{t("battleXp", earnedXp)}</b><small>{t("nowLv", xpInfo.level)}</small></div>
             </div>
           </div>
-          <button className="rino-btn bt-gold vc-back" onClick={onHome}>{t("backToTrialsBtn")}</button>
+          <button className="rino-btn bt-gold vc-back" onClick={onHome}>{backLabel || t("backToTrialsBtn")}</button>
         </div>
       </div>
     </div>
@@ -7255,6 +7516,7 @@ function VictoryCss() {
   @keyframes vc-in{0%{opacity:0;filter:brightness(2.2)}100%{opacity:1;filter:none}}
   .bt-root .bt-stage.vc-stage{min-height:360px}
   .bt-root .bt-stage.vc-stage.packed{min-height:330px}
+  .bt-root .bt-stage.vc-stage.extra{min-height:275px}
   .vc-stage .bt-bg{bottom:0;width:155%;min-width:604px;transform:translate(-50%,45.5%)}
   .vc-rays{position:absolute;left:50%;bottom:-190px;width:760px;height:760px;margin-left:-380px;border-radius:50%;background:repeating-conic-gradient(rgba(255,200,105,.34) 0 9deg,rgba(255,200,105,0) 15deg 24deg,rgba(255,200,105,.34) 30deg);-webkit-mask:radial-gradient(#000 12%,transparent 62%);mask:radial-gradient(#000 12%,transparent 62%);animation:vc-turn 60s linear infinite}
   @keyframes vc-turn{100%{transform:rotate(360deg)}}
@@ -7269,10 +7531,12 @@ function VictoryCss() {
   @keyframes vc-hop{0%,45%,100%{transform:none}8%{transform:scale(1.05,.94)}24%{transform:translateY(-24px) scale(.98,1.03)}40%{transform:scale(1.04,.95)}}
   .vc-hero.sp{width:330px;margin-left:-110px;bottom:32px}
   .vc-hero.sp.packed{width:296px;margin-left:-99px;bottom:22px}
+  .vc-hero.sp.extra{width:254px;margin-left:-85px;bottom:14px}
   .bt-lesson.vc-desk{flex:0 0 auto}
   .vc-desk .bt-body{min-height:0;padding:4px 20px calc(var(--bot) + 12px)}
   .vc-desk.packed .bt-body{padding:2px 20px calc(var(--bot) + 10px)}
   .bt-lesson .vc-paper{flex:0 0 auto;text-align:center;border-width:15px 18px;padding:0 3px 2px}
+  .vc-desk.extra .vc-paper{border-width:12px 16px}
   .vc-paper p{margin:0;font-size:14px;line-height:1.4}.vc-paper>b{display:block;font-size:20px;line-height:1.4;color:#6b3f8f}
   .vc-desk.packed .vc-paper p{font-size:13px;line-height:1.3}.vc-desk.packed .vc-paper>b{font-size:18px;line-height:1.3}
   .vc-lvup{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:7px;padding:6px 12px;border-radius:10px;background:linear-gradient(180deg,#fff4c2,#f7d36f);border:2px solid #c9861d;color:#5a2e08;font-size:15px;line-height:1.25;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 5px rgba(90,46,8,.22);animation:rino-pop .35s ease .2s both;white-space:nowrap}
@@ -7280,7 +7544,7 @@ function VictoryCss() {
   .vc-lvup svg{flex:none}.vc-lvup strong{font-size:16px;color:#7a3806;letter-spacing:.2px}
   .vc-learn{display:flex;align-items:center;gap:10px;text-align:left;margin-top:7px;padding-top:7px;border-top:2px solid rgba(120,80,40,.22)}
   .vc-desk.packed .vc-learn{margin-top:5px;padding-top:5px;gap:8px}
-  .vc-learn img{width:42px;height:42px;object-fit:contain;flex:none}.vc-desk.packed .vc-learn img{width:38px;height:38px}
+  .vc-learn img{width:42px;height:42px;object-fit:contain;flex:none}.vc-desk.packed .vc-learn img{width:38px;height:38px}.vc-desk.extra .vc-learn img{width:34px;height:34px}
   .vc-learn b{display:block;font-size:14.5px;line-height:1.3;letter-spacing:-.4px}.vc-learn small{display:block;font-size:12.5px;color:#8a4a2c}
   .vc-flame{display:flex;align-items:center;gap:10px;text-align:left;margin-top:7px;padding:6px 10px;border-radius:10px;background:linear-gradient(180deg,#fff7e4,#f5e2ba);border:1.5px solid #c6914b;box-shadow:inset 0 1px 0 rgba(255,255,255,.65);animation:rino-pop .35s ease .28s both}
   .vc-desk.packed .vc-flame{margin-top:5px;padding:5px 9px;gap:8px}
@@ -7289,6 +7553,12 @@ function VictoryCss() {
   .vc-flame-tx b{display:block;font-size:14px;line-height:1.25;color:#5a2e08}
   .vc-flame.gold .vc-flame-tx b{color:#7a3806;font-size:14.5px}
   .vc-flame-tx small{display:block;font-size:11.5px;line-height:1.3;color:#8a4a2c}
+  .vc-board{display:flex;align-items:center;gap:9px;text-align:left;margin-top:7px;padding:6px 10px;border-radius:10px;background:linear-gradient(180deg,#e9f8ee,#d0eedb);border:1.5px solid #2b8a57;color:#174a30;animation:rino-pop .35s ease .32s both}
+  .vc-desk.packed .vc-board{margin-top:5px;padding:5px 9px;gap:8px}
+  .vc-board.all{background:linear-gradient(180deg,#fff7cb,#f7d36f);border:2px solid #d49012;color:#6b3406;box-shadow:0 0 10px rgba(255,196,55,.45)}
+  .vc-board-tx{min-width:0;flex:1}
+  .vc-board-tx b{display:block;font-size:13.5px;line-height:1.25}
+  .vc-board-tx small{display:block;font-size:11.5px;line-height:1.25;opacity:.92}
   .vc-xp{margin-top:7px;padding-top:7px;border-top:2px solid rgba(120,80,40,.22);text-align:left}
   .vc-desk.packed .vc-xp{margin-top:5px;padding-top:5px}
   .vc-xp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;line-height:1.25}
@@ -7303,7 +7573,8 @@ function VictoryCss() {
   .vc-desk.packed .vc-stat{min-height:44px}
   .vc-stat svg{flex:none}.vc-stat b{display:block;font-size:15px;line-height:1.2;color:#fff4d6;white-space:nowrap}.vc-stat small{display:block;font-size:11px;line-height:1.25;color:#e4c99b;white-space:nowrap}
   .vc-back{width:100%;height:62px}
-  .vc-desk.packed .vc-back{height:56px}
+  .vc-desk.packed .vc-back{height:54px}
+  .vc-desk.extra .vc-back{height:50px}
   .fl-ic.fresh{animation:fl-pop .5s cubic-bezier(.2,1.6,.4,1) .25s both}
   @keyframes fl-pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
   `}</style>;
@@ -7562,6 +7833,231 @@ function GrimoireCss() {
   .gr-badge.wait{background:#5a4332;color:#ffe59e}
   .gr-badge.ready{background:#1f7a53;color:#fff}
   .gr-close{width:100%;height:52px;font-size:18px}
+  `}</style>;
+}
+
+/* ---------- きょうの掲示板（2027-01-02）----------
+   石・木・羊皮紙の見た目に合わせ、毎日3つのお題と累計スタンプ帳を出す。新しい絵は増やさない。 */
+
+/* 掲示板ミニアイコン（ホームボタン・勝利画面用） */
+function BoardIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" fill="#7c471b" stroke="#4d3322" strokeWidth="2" />
+      <path d="M7 9.5H17M7 13.5H17M7 17.2H13" stroke="#fff3cf" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="12" cy="4.2" r="2.1" fill="#ffd56b" stroke="#4d3322" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/* 掲示板画面 */
+function Board({ char, board, rooms: roomMap, coins, onPlay, onBack }) {
+  const now = new Date();
+  const today = localDateStr(now);
+  const b = ensureTodayBoard(board, roomMap, today);
+  const [calYM, setCalYM] = useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
+  const picking = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => { preloadBattle(char?.id, { boss: b.items.some(it => !(SUBJECT_ROOMS[it.sub]?.units[it.unit]?.bossImg)) }); }, [char?.id, b.day]);
+
+  const subNames = {};
+  const subKeys = HALL_DOORS.map(d => d.key);
+  t("subjects").forEach((s, i) => { if (subKeys[i]) subNames[subKeys[i]] = s.name; });
+
+  const items = b.items.map(it => {
+    const R = SUBJECT_ROOMS[it.sub] || SUBJECT_ROOMS.math;
+    const idx = R.keys.indexOf(it.unit);
+    const unit = R.units[it.unit] || R.units[R.keys[0]];
+    const lbl = (idx >= 0 ? t(R.roomsKey)[idx] : null) || { name: unit.name, sub: unit.name };
+    const [unitName] = String(lbl.sub || "").split(/\s*\/\s*/);
+    const meta = SUBJECT_META[it.sub] || SUBJECT_META.math;
+    const done = b.done.includes(it.id);
+    const note = it.reason === "review" && it.days != null
+      ? t("boardReviewNote", it.days)
+      : it.reason === "unwon"
+      ? t("boardUnwonNote")
+      : it.reason === "weak" && it.rate != null
+      ? t("boardWeakNote", it.rate)
+      : t("boardExtraNote");
+    return {
+      ...it,
+      roomName: lbl.name,
+      unitName: unitName || unit.name,
+      subName: subNames[it.sub] || "",
+      teacherImg: meta.teacherImg,
+      bossImg: unit.bossImg,
+      done,
+      note,
+    };
+  });
+
+  const doneCount = items.filter(it => it.done).length;
+  const allDone = items.length === 3 && doneCount === 3;
+  const stampSet = new Set(b.stampDays);
+
+  const playQuest = (it) => {
+    if (picking.current) return;
+    if (!it.bossImg) { onPlay(it.sub, it.unit); return; }
+    picking.current = true;
+    Promise.race([preloadBossImg(it.bossImg), new Promise(r => setTimeout(r, 400))]).then(() => {
+      picking.current = false;
+      if (alive.current) onPlay(it.sub, it.unit);
+    });
+  };
+
+  // カレンダー（calYM.y 年 calYM.m+1 月）
+  const firstDow = new Date(calYM.y, calYM.m, 1).getDay();
+  const daysInMonth = new Date(calYM.y, calYM.m + 1, 0).getDate();
+  const ymPrefix = `${calYM.y}-${String(calYM.m + 1).padStart(2, "0")}-`;
+  const calCells = [];
+  for (let i = 0; i < firstDow; i++) calCells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) calCells.push(d);
+  const shiftMonth = (delta) => setCalYM(({ y, m }) => {
+    const dt = new Date(y, m + delta, 1);
+    return { y: dt.getFullYear(), m: dt.getMonth() };
+  });
+
+  const dow = t("boardDow");
+  const dateLabel = t("boardDateOf", now.getFullYear(), now.getMonth() + 1, now.getDate(), dow[now.getDay()]);
+  const tags = t("boardTags");
+
+  return (
+    <div className="bt-root bd-root">
+      <BattleCss /><BoardCss />
+      <div className="bd-head">
+        <div className="bd-head-bg"><img src={UI("background")} alt="" /></div>
+        <div className="bd-top">
+          <button className="rino-btn bt-back" onClick={onBack}>{t("grimoireBack")}</button>
+          <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
+        </div>
+        <div className="bd-title-wrap">
+          <h2 className="bd-title">{t("boardTitle")}</h2>
+          <div className="bd-date">{dateLabel}</div>
+        </div>
+        <div className="bd-prog">
+          <span className="bd-dots">
+            <span>{t("boardProg", doneCount)}</span>
+            {[0, 1, 2].map(i => <i key={i} className={"bd-dot" + (i < doneCount ? " on" : "")}>{i < doneCount ? "✓" : ""}</i>)}
+          </span>
+          <span className="bd-reward-hint">{allDone ? t("boardRewardDone") : t("boardRewardHint")}</span>
+        </div>
+      </div>
+
+      <div className="bt-desk bt-lesson bd-desk">
+        <div className="bt-plank" />
+        <div className="bt-body bd-body">
+          <div className="bd-wrap">
+            {allDone && (
+              <div className="bd-done-banner">
+                <Star size={18} color="#9a5406" fill="#ffd56b" />
+                <div>
+                  <b>{t("boardAllTitle")}</b>
+                  <small>{t("boardAllSub")}</small>
+                </div>
+                <Star size={18} color="#9a5406" fill="#ffd56b" />
+              </div>
+            )}
+
+            {items.map(it => (
+              <div key={it.id} className={"bd-q" + (it.done ? " done" : "")}>
+                <div className="bd-q-ic"><img src={it.teacherImg} alt="" /></div>
+                <div className="bd-q-mid">
+                  <div className="bd-q-top">
+                    <span className={"bd-tag " + it.reason}>{tags[it.reason] || tags.extra}</span>
+                    <span className="bd-q-sub">{it.subName}・{it.unitName}</span>
+                  </div>
+                  <div className="bd-q-name">{it.roomName}</div>
+                  <div className="bd-q-note">{it.note}</div>
+                </div>
+                {it.done ? (
+                  <span className="bd-stamp-ok">{t("boardClearedStamp")}</span>
+                ) : (
+                  <button className="rino-btn bd-go" onClick={() => playQuest(it)}>{t("boardGo")}</button>
+                )}
+              </div>
+            ))}
+
+            <div className="bd-cal">
+              <div className="bd-cal-head">
+                <span className="bd-cal-nav">
+                  <button className="rino-btn bd-mbtn" aria-label={t("boardPrevMonth")} onClick={() => shiftMonth(-1)}>‹</button>
+                  <span className="bd-cal-title"><Star size={14} color="#c98014" fill="#ffd56b" />{t("boardCalTitle", calYM.y, calYM.m + 1)}</span>
+                  <button className="rino-btn bd-mbtn" aria-label={t("boardNextMonth")} onClick={() => shiftMonth(1)}>›</button>
+                </span>
+                <span className="bd-cal-sum">{t("boardStampsTotal", b.stamps)}</span>
+              </div>
+              <div className="bd-cal-dow">{dow.map((w, i) => <span key={i}>{w}</span>)}</div>
+              <div className="bd-cal-grid">
+                {calCells.map((d, idx) => {
+                  if (d === null) return <div key={"e" + idx} className="bd-day empty" />;
+                  const ds = ymPrefix + String(d).padStart(2, "0");
+                  const isSt = stampSet.has(ds);
+                  const isTd = ds === today;
+                  return (
+                    <div key={ds} className={"bd-day" + (isSt ? " stamped" : "") + (isTd ? " today" : "")}>
+                      {d}
+                      {isSt && <span className="st" aria-label={t("boardStampLabel")}>★</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BoardCss() {
+  return <style>{`
+  .bd-root{animation:hm-in .3s ease-out}
+  .bd-head{position:relative;flex:0 0 auto;padding:calc(var(--top) + 4px) 12px 10px;overflow:hidden;background:#1d1512}
+  .bd-head-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:.62}
+  .bd-head-bg img{position:absolute;left:50%;top:-40px;width:124%;min-width:492px;transform:translateX(-50%);display:block}
+  .bd-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .bd-title-wrap{position:relative;z-index:2;text-align:center;margin:7px 0 8px}
+  .bd-title{margin:0;display:inline-block;padding:4px 24px 6px;background:url(${UI("board")}) center/100% 100%;font-size:21px;line-height:1.25;color:#ffd97a;letter-spacing:.5px;text-shadow:0 2px 0 #5c330c,0 3px 6px rgba(0,0,0,.85)}
+  .bd-date{margin-top:3px;font-size:12px;color:#f4e6c8;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  .bd-prog{position:relative;z-index:2;max-width:430px;margin:0 auto;padding:7px 12px;background:url(${UI("plate")}) center/100% 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+  .bd-dots{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .bd-dot{width:15px;height:15px;border-radius:50%;border:1.5px solid #d4a34a;background:rgba(20,12,8,.55);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-style:normal;color:#4d3322;text-shadow:none}
+  .bd-dot.on{background:linear-gradient(180deg,#fff3bd,#f2b82e);border-color:#fff0a6;box-shadow:0 0 6px rgba(255,205,70,.8)}
+  .bd-reward-hint{font-size:11px;color:#ffe59e;white-space:nowrap}
+  .bd-body{padding:10px 14px calc(var(--bot) + 16px)!important}
+  .bd-wrap{width:100%;max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+  .bd-done-banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:12px;background:linear-gradient(180deg,#fff7cb,#f7d36f);border:2px solid #d49012;color:#5a2e08;box-shadow:0 0 12px rgba(255,204,64,.55),inset 0 1px 0 rgba(255,255,255,.8);text-align:center;animation:rino-pop .3s ease-out}
+  .bd-done-banner svg{flex:none}
+  .bd-done-banner b{display:block;font-size:14.5px;line-height:1.25;color:#7a3806}
+  .bd-done-banner small{display:block;font-size:11.5px;line-height:1.25;color:#6e3d10}
+  .bd-q{position:relative;display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;background:linear-gradient(180deg,#f8ecd4,#ecd8b0);border:2.5px solid #7d4e2a;box-shadow:inset 0 0 0 1.5px rgba(255,248,225,.65),0 3px 6px rgba(0,0,0,.45);color:#4d3322;text-align:left}
+  .bd-q.done{background:linear-gradient(180deg,#f4ead2,#e5d6b4);border-color:#8a6b48}
+  .bd-q-ic{flex:none;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4d395c,#22182b);border:2px solid #8a5a34;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .bd-q-ic img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block}
+  .bd-q-mid{flex:1;min-width:0}
+  .bd-q-top{display:flex;align-items:center;gap:5px;margin-bottom:2px}
+  .bd-tag{flex:none;font-size:10.5px;line-height:1.1;padding:2px 7px;border-radius:999px;color:#fff;white-space:nowrap}
+  .bd-tag.review{background:#5d479c}.bd-tag.unwon{background:#237a57}.bd-tag.weak{background:#b84c35}.bd-tag.extra{background:#8a5a34}
+  .bd-q-sub{font-size:11px;color:#7a5134;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-q-name{font-size:15.5px;line-height:1.25;color:#4d3322;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-q-note{font-size:11px;line-height:1.25;color:#8a4a2c;margin-top:1px}
+  .bt-root .bd-go{flex:none;height:34px;padding:0 11px;background:url(${UI("button_gold")}) center/100% 100%;color:#4d3322;font-size:12.5px;display:inline-flex;align-items:center;white-space:nowrap;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  .bt-root .bd-go:active{transform:translateY(2px) scale(.97)}
+  .bd-stamp-ok{flex:none;padding:4px 9px;border-radius:8px;border:2px solid #c9412b;color:#c9412b;background:rgba(255,244,230,.85);font-size:12px;transform:rotate(-6deg);line-height:1.1;white-space:nowrap}
+  .bd-cal{margin-top:2px;padding:10px 12px 11px;border-radius:14px;background:linear-gradient(180deg,#f7ead0,#e9d4a9);border:2.5px solid #7d4e2a;box-shadow:inset 0 0 0 1.5px rgba(255,248,225,.65),0 4px 8px rgba(0,0,0,.45);color:#4d3322}
+  .bd-cal-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+  .bd-cal-nav{display:inline-flex;align-items:center;gap:4px}
+  .bt-root .bd-mbtn{width:24px;height:24px;padding:0;border-radius:7px;background:rgba(77,51,34,.14);color:#4d3322;font-size:15px;line-height:22px;display:inline-flex;align-items:center;justify-content:center}
+  .bd-cal-title{font-size:13.5px;color:#4d3322;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .bd-cal-sum{font-size:12px;padding:2px 9px;border-radius:999px;background:#7c471b;color:#fff4d0;white-space:nowrap}
+  .bd-cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:10.5px;color:#8a5a3a;margin-bottom:4px}
+  .bd-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .bd-day{height:27px;border-radius:7px;background:rgba(77,51,34,.07);display:flex;align-items:center;justify-content:center;position:relative;font-size:11.5px;color:#6e4f37;font-variant-numeric:tabular-nums}
+  .bd-day.empty{background:transparent}
+  .bd-day.today{box-shadow:inset 0 0 0 2px #d49012;background:rgba(255,236,170,.45);color:#4d3322;font-weight:900}
+  .bd-day.stamped{background:linear-gradient(180deg,#fff3c4,#f6d26c);color:#7a3806;box-shadow:inset 0 0 0 1.5px #d49012}
+  .bd-day .st{position:absolute;right:2px;bottom:1px;font-size:11px;line-height:1;color:#c96e08}
   `}</style>;
 }
 
