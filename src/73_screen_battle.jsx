@@ -37,7 +37,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
   const [hp, setHp] = useState(PLAYER_HP);
   const [combo, setCombo] = useState(0); // 連続正解の数
   // MPと魔法（ルールは 73_battle_rules.jsx）
-  const [spellLv] = useState(() => topLevel(player.subjects)); // バトル開始時のレベル。途中で上がった分は次のバトルから
+  const [spellLv] = useState(() => topLevel(player.subjects)); // バトル開始時の最高レベル。途中で上がった分は次のバトルから
+  const [startLv] = useState(() => prog.level);               // バトル開始時のこの教科のレベル（勝利画面のお祝い用）
+  const gained = useRef({ coins: 0, xp: 0 });                 // このバトルでもらったコインとXP
   const [mp, setMp] = useState(0);
   const [dmg, setDmg] = useState(0);             // 直前にあたえたダメージ（画面に出す数字）
   const [strike, setStrike] = useState(false);   // まちがえた直後、ボスが襲ってくる間（終わったら解説に切りかわる）
@@ -139,15 +141,16 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       const nb = Math.max(0, bossHP - d); setBossHP(nb);
       setCrit(false);
       setMp(m => Math.min(MP_MAX, m + 1));
+      gained.current.coins += COIN_PER_HIT;
+      gained.current.xp += XP_PER_HIT;
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
-        const xp = cur.xp + 1;
-        const need = cur.level * 3;
-        const coins = pl.coins + 10;
-        const nextCur = xp >= need ? { level: cur.level + 1, xp: 0 } : { level: cur.level, xp };
-        return { ...pl, coins, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
+        const nextCur = addXp(cur, XP_PER_HIT);
+        return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
       });
-      if (nb <= 0) { winTimer.current = setTimeout(() => onWin(spellLv), 2500); } // とどめの演出が終わってから
+      if (nb <= 0) {
+        winTimer.current = setTimeout(() => onWin({ topLv0: spellLv, lv0: startLv, coins: gained.current.coins, xp: gained.current.xp }), 2500);
+      } // とどめの演出が終わってから
     } else {
       setMood("sad");
       setStrike(true); strikeTimer.current = setTimeout(() => setStrike(false), 1250);

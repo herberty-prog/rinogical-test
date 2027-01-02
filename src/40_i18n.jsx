@@ -182,6 +182,15 @@ const STR = {
     wellDone: (n) => `よくやったね、${n}！`,
     clear: "クリア",
     backToTrialsBtn: "試練の間にもどる",
+    // レベルアップの見える化
+    lvLabel: (lv) => `Lv.${lv}`,
+    xpToNext: (n) => `あと${n}問でレベルアップ`,
+    levelUpTitle: "レベルアップ！",
+    levelUpRange: (from, to) => `Lv.${from} → Lv.${to}`,
+    battleCoins: (n) => `コイン +${n}`,
+    battleXp: (n) => `XP +${n}`,
+    totalCoins: (n) => `合計 ${n}`,
+    nowLv: (lv) => `いま Lv.${lv}`,
   },
   en: {
     // ここに英語を追加すると英語版になります（未訳のキーは日本語が出ます）。

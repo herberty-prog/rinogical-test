@@ -411,6 +411,19 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
     ["hint", { mode: "input" }, true], ["erase2", {}, true], ["erase2", { mode: "input" }, false], ["erase2", { helped: true }, false], ["erase2", { level: 2 }, false],
     ["shield", {}, true], ["shield", { mp: 1 }, false], ["shield", { shield: true }, false], ["crit", {}, true], ["crit", { level: 9 }, false], ["crit", { mp: 2 }, false]])
     if (cast(SP[id], { ...base, ...st }) !== w) fails.push(`魔法 ${id} を使えるかの判定がおかしい ${JSON.stringify(st)}`);
+  // XPとレベルアップの計算（1か所にまとめた関数が、今のレベル×3の速さを保つこと）
+  const xpNeed = get("xpNeed"), xpProgress = get("xpProgress"), addXp = get("addXp");
+  if (xpNeed(1) !== 3 || xpNeed(2) !== 6 || xpNeed(10) !== 30) fails.push("必要XPの計算（レベル×3）がおかしい");
+  const p1 = xpProgress({ level: 2, xp: 4 });
+  if (p1.level !== 2 || p1.need !== 6 || p1.left !== 2 || Math.abs(p1.pct - 4 / 6) > 1e-9) fails.push("xpProgress の計算がおかしい");
+  const p10 = xpProgress({ level: 10, xp: 29 });
+  if (p10.left !== 1 || p10.need !== 30) fails.push("Lv10の xpProgress 計算がおかしい");
+  const a1 = addXp({ level: 1, xp: 2 }, 1);
+  if (a1.level !== 2 || a1.xp !== 0) fails.push("Lv1→2のレベルアップ計算がおかしい");
+  const aMulti = addXp({ level: 1, xp: 0 }, 9);
+  if (aMulti.level !== 3 || aMulti.xp !== 0) fails.push("1回で2つ以上レベルアップする計算がおかしい");
+  const aHigh = addXp({ level: 10, xp: 28 }, 5);
+  if (aHigh.level !== 11 || aHigh.xp !== 3) fails.push("Lv10→11のレベルアップ計算がおかしい");
 }
 
 // ボス画像の存在チェック：社会16部屋は全員分のファイル（assets/ui/<bossImg>.webp）があること。ほか教科も bossImg があれば確かめる

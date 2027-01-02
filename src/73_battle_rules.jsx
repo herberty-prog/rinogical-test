@@ -37,6 +37,26 @@ function topLevel(subjects) {
 function newSpells(from, to) {
   return SPELLS.filter(s => s.lv > from && s.lv <= to);
 }
+/* 経験値（XP）とレベルアップの計算（1か所にまとめる）。上がる速さは「今のレベル×3」のまま変えない */
+const COIN_PER_HIT = 10, XP_PER_HIT = 1;
+function xpNeed(level) {
+  return Math.max(1, Math.floor(Number(level) || 1)) * 3;
+}
+function xpProgress(prog) {
+  const level = Math.max(1, Math.floor(Number(prog && prog.level) || 1));
+  const need = xpNeed(level);
+  const xp = Math.max(0, Math.floor(Number(prog && prog.xp) || 0));
+  return { level, xp, need, left: Math.max(1, need - xp), pct: Math.min(1, xp / need) };
+}
+function addXp(cur, gain = XP_PER_HIT) {
+  let level = Math.max(1, Math.floor(Number(cur && cur.level) || 1));
+  let xp = Math.max(0, Math.floor(Number(cur && cur.xp) || 0)) + Math.max(0, gain);
+  while (xp >= xpNeed(level)) {
+    xp -= xpNeed(level);
+    level++;
+  }
+  return { level, xp };
+}
 // 消す選択肢を n 個えらぶ。正解は絶対にえらばない
 function pickWrong(choices, problem, n) {
   return shuffle(choices.filter(c => !sameAns(c, problem))).slice(0, n);

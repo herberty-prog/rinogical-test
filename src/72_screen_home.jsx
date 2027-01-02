@@ -3,11 +3,11 @@
    数字はすべて、元の絵（1449×2576）の上での位置。area＝押せる範囲 [左, 上, 右, 下]、sign＝札の中心 [x, y] */
 const HALL_W = 1449, HALL_H = 2576;
 const HALL_DOORS = [
-  { area: [190, 1575, 548, 2195], sign: [313, 1622], c: "170,110,255" },  // 数学
-  { area: [572, 1575, 962, 2195], sign: [725, 1622], c: "255,150,60" },   // 英語
-  { area: [975, 1575, 1340, 2195], sign: [1133, 1622], c: "90,160,255" }, // 国語
-  { area: [335, 1005, 705, 1590], sign: [465, 1052], c: "90,255,130" },   // 理科
-  { area: [838, 1005, 1175, 1590], sign: [973, 1052], c: "255,195,120" }, // 社会
+  { key: "math",    area: [190, 1575, 548, 2195], sign: [313, 1622], c: "170,110,255" },  // 数学
+  { key: "english", area: [572, 1575, 962, 2195], sign: [725, 1622], c: "255,150,60" },   // 英語
+  { key: "kokugo",  area: [975, 1575, 1340, 2195], sign: [1133, 1622], c: "90,160,255" }, // 国語
+  { key: "rika",    area: [335, 1005, 705, 1590], sign: [465, 1052], c: "90,255,130" },   // 理科
+  { key: "shakai",  area: [838, 1005, 1175, 1590], sign: [973, 1052], c: "255,195,120" }, // 社会
 ];
 const HALL_LOCKED = [ // 3階の、まだ入れない扉（AI・お金）
   { area: [320, 470, 690, 1000], sign: [470, 520], lock: [470, 815] },
@@ -37,7 +37,7 @@ function preloadHall() {
   im.src = UI("hall");
 }
 
-function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
+function SubjectHome({ char, coins, subjects, nickname, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
   const [go, setGo] = useState(-1); // 押した扉の番号（近づく演出の間だけ）
   const timer = useRef(null), soonTimer = useRef(null);
@@ -67,10 +67,14 @@ function SubjectHome({ char, coins, nickname, onMath, onEnglish, onKokugo, onRik
             <span className="hl-sign off" style={hallAt(L.sign)}><b>{s.name}</b><small>{s.teacher}</small></span>
             <button className="hl-door" aria-label={s.name + " " + s.teacher} style={hallArea(L.area)} onClick={locked} />
           </React.Fragment>); })}
-        {t("subjects").map((s, i) => { const D = HALL_DOORS[i]; return (
+        {t("subjects").map((s, i) => { const D = HALL_DOORS[i], lv = xpProgress(subjects && subjects[D.key]).level; return (
           <React.Fragment key={i}>
-            <span className="hl-sign" style={hallAt(D.sign)}><b>{s.name}</b><small>{s.teacher}</small></span>
-            <button className={"hl-door" + (go === i ? " on" : "")} aria-label={s.name + " " + s.teacher} style={{ ...hallArea(D.area), "--c": D.c }} onClick={() => enter(i)} />
+            <span className="hl-sign" style={hallAt(D.sign)}>
+              <b>{s.name}</b>
+              <small>{s.teacher}</small>
+              <em className="hl-lv"><Star size={10} color="#ffd56b" fill="#ffd56b" />{t("lvLabel", lv)}</em>
+            </span>
+            <button className={"hl-door" + (go === i ? " on" : "")} aria-label={s.name + " " + s.teacher + " " + t("lvLabel", lv)} style={{ ...hallArea(D.area), "--c": D.c }} onClick={() => enter(i)} />
           </React.Fragment>); })}
       </div>
       <div className="bt-top">
@@ -98,6 +102,7 @@ function HallCss() {
   .hl-dust{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffd98a;box-shadow:0 0 6px 2px rgba(255,200,100,.55);animation:hl-dust 7s ease-in-out infinite;pointer-events:none}
   .hl-sign{position:absolute;transform:translate(-50%,-50%);background:url(${UI("plate")}) center/100% 100%;padding:4px 16px 6px;line-height:1.12;text-align:center;white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.8);filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));pointer-events:none}
   .hl-sign b{display:block;font-size:19px}.hl-sign small{display:block;font-size:11px;color:#ffe2a0}
+  .hl-lv{position:absolute;left:50%;top:calc(100% - 5px);transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 8px 2px;border-radius:999px;font-style:normal;font-size:11px;line-height:1.15;color:#ffe694;background:linear-gradient(#3f2616,#22130a);border:1.5px solid #d4a34a;box-shadow:0 2px 4px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,235,170,.28);text-shadow:0 1px 2px rgba(0,0,0,.9)}
   .hl-sign.off{filter:brightness(.72) saturate(.6) drop-shadow(0 3px 4px rgba(0,0,0,.6))}
   .hl-lock{position:absolute;width:46px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.8));pointer-events:none}
   .bt-root .hl-door{position:absolute;padding:0;background:none;border-radius:26px;-webkit-tap-highlight-color:transparent}
@@ -113,11 +118,12 @@ function HallCss() {
 }
 
 /* ---------- ホーム（試練の間）---------- */
-function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
+function Home({ char, level, prog, coins, nickname, onBoss, onBack, subjectKey = "math" }) {
   const [devOpen, setDevOpen] = useState(false);
   const picking = useRef(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
+  const xpInfo = xpProgress(prog || { level, xp: 0 });
   // 部屋の並びは SUBJECT_ROOMS（39_subject_units.jsx）、name/sub は辞書（t(roomsKey)）から取る
   const R = SUBJECT_ROOMS[subjectKey] || SUBJECT_ROOMS.math;
   const needDarkBoss = R.keys.some(k => !R.units[k]?.bossImg); // 専用ボス絵が無い部屋がある教科だけダーク・ナンバーを読む
@@ -143,10 +149,17 @@ function Home({ char, level, coins, nickname, onBoss, onBack, subjectKey = "math
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
         <div className="bt-top">
           {onBack ? <button className="rino-btn bt-back" onClick={onBack}>{t("backToSubjects")}</button> : <span />}
-          <span className="bt-coin">Lv.{level}<Coins size={15} color="#ffd56b" />{coins}</span>
+          <span className="bt-coin">{t("lvLabel", xpInfo.level)}<Coins size={15} color="#ffd56b" />{coins}</span>
         </div>
         <img className="bt-sensei" src={meta.teacherImg} alt="" />
         <h2 className="hm-say">{t("chooseTrial")}</h2>
+        <div className="hm-xp">
+          <div className="hm-xp-row"><Star size={13} color="#ffd56b" fill="#ffd56b" /><span>{t("xpToNext", xpInfo.left)}</span></div>
+          <div className="hm-xp-track">
+            <div className="bt-me-bar hm-xp-bar"><Gauge pct={xpInfo.pct} color="#f5b83d" /></div>
+            <small>{xpInfo.xp}/{xpInfo.need}</small>
+          </div>
+        </div>
       </div>
       <div className="bt-desk bt-lesson">
         <div className="bt-plank" />
@@ -181,9 +194,15 @@ function RoomsCss() {
   return <style>{`
   .hm-root{animation:hm-in .35s ease-out}
   @keyframes hm-in{0%{opacity:0}100%{opacity:1}}
-  .hm-say{position:absolute;left:180px;right:16px;bottom:64px;z-index:3;margin:0;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:11px 14px 13px;font-size:19px;line-height:1.45;font-weight:800;box-shadow:inset 0 -4px 0 rgba(120,80,40,.2),0 4px 10px rgba(0,0,0,.5)}
-  .hm-say:before{content:"";position:absolute;left:-11px;top:34px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
-  .hm-class{flex:0 0 auto;height:calc(var(--top) + 196px)}
+  .hm-say{position:absolute;left:180px;right:16px;bottom:76px;z-index:3;margin:0;background:#f1e2bf;color:#4d3322;border-radius:16px;padding:10px 14px 12px;font-size:18px;line-height:1.4;font-weight:800;box-shadow:inset 0 -4px 0 rgba(120,80,40,.2),0 4px 10px rgba(0,0,0,.5)}
+  .hm-say:before{content:"";position:absolute;left:-11px;top:20px;border:8px solid transparent;border-right:12px solid #f1e2bf;border-left:0}
+  .hm-xp{position:absolute;left:180px;right:14px;bottom:10px;z-index:3;background:url(${UI("plate")}) center/100% 100%;padding:8px 12px 9px;box-sizing:border-box;text-shadow:0 1px 2px rgba(0,0,0,.85);filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+  .hm-xp-row{display:flex;align-items:center;gap:4px;font-size:12px;line-height:1.25;color:#fff3cf;white-space:nowrap}
+  .hm-xp-row svg{flex:none}
+  .hm-xp-track{display:flex;align-items:center;gap:7px;margin-top:4px}
+  .hm-xp-bar{flex:1;margin-top:0;height:10px}
+  .hm-xp-track small{flex:none;font-size:11px;line-height:1;color:#ffe2a0;font-variant-numeric:tabular-nums}
+  .hm-class{flex:0 0 auto;height:calc(var(--top) + 206px)}
   .hm-class .bt-bg{bottom:-420px}
   .hm-list{display:flex;flex-direction:column;gap:7px;width:100%;max-width:430px;margin:0 auto}
   .hm-room{width:100%;box-sizing:border-box;min-height:82px;background:none;border-style:solid!important;border-width:13px 16px!important;border-image:url(${UI("button")}) 46 54 46 54 fill stretch!important;padding:0 2px;display:flex;align-items:center;gap:12px;text-align:left;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
