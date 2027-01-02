@@ -37,7 +37,7 @@ function preloadHall() {
   im.src = UI("hall");
 }
 
-function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEnglish, onKokugo, onRika, onShakai }) {
+function SubjectHome({ char, coins, subjects, board, nickname, onBoard, onGrimoire, onMath, onEnglish, onKokugo, onRika, onShakai }) {
   const [soon, setSoon] = useState(false);
   const [go, setGo] = useState(-1); // 押した扉の番号（近づく演出の間だけ）
   const timer = useRef(null), soonTimer = useRef(null);
@@ -79,11 +79,30 @@ function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEn
       </div>
       <div className="bt-top">
         <span className="bt-coin hl-nick">{nickname}</span>
-        <div className="hl-top-r">
-          {onGrimoire && <button className="rino-btn hl-book" onClick={onGrimoire}><BookIcon size={15} />{t("grimoireBtn")}</button>}
-          <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
-        </div>
+        <span className="bt-coin"><Coins size={15} color="#ffd56b" />{coins}</span>
       </div>
+      {(onBoard || onGrimoire) && (() => {
+        const b = board && board.day === localDateStr() ? normBoard(board) : null;
+        const doneN = b ? b.done.length : 0;
+        const allDone = b && b.items.length === 3 && doneN >= 3;
+        return (
+          <div className="hl-menu">
+            {onBoard && (
+              <button className="rino-btn hl-btn" onClick={onBoard}>
+                <BoardIcon size={15} />
+                <span>{t("boardBtn")}</span>
+                <span className={"hl-pill" + (allDone ? " ok" : "")}>{allDone ? "✓" : `${doneN}/3`}</span>
+              </button>
+            )}
+            {onGrimoire && (
+              <button className="rino-btn hl-btn" onClick={onGrimoire}>
+                <BookIcon size={15} />
+                <span>{t("grimoireBtn")}</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
       <div className={"hl-hero" + (sprite ? " sp" : "")}>
         {sprite ? <Sprite set={sprite} act="idle" /> : <img src={assetUrl(char?.img)} alt="" />}
       </div>
@@ -96,10 +115,12 @@ function SubjectHome({ char, coins, subjects, nickname, onGrimoire, onMath, onEn
 function HallCss() {
   return <style>{`
   .hl-root{height:100vh;height:100dvh;min-height:0;background:#1b1512}
-  .hl-nick{max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hl-top-r{display:flex;align-items:center;gap:6px}
-  .bt-root .hl-book{height:36px;padding:0 13px;background:url(${UI("button_gold")}) center/100% 100%;display:inline-flex;align-items:center;gap:5px;font-size:13.5px;color:#4d3322;text-shadow:0 1px 0 rgba(255,255,255,.55);filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));white-space:nowrap}
-  .bt-root .hl-book:active{transform:translateY(2px) scale(.97)}
+  .hl-nick{max-width:156px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hl-menu{position:absolute;left:14px;right:14px;top:calc(var(--top) + 46px);z-index:4;display:flex;gap:8px}
+  .bt-root .hl-btn{flex:1;height:40px;padding:0 12px;background:url(${UI("button_gold")}) center/100% 100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:#4d3322;text-shadow:0 1px 0 rgba(255,255,255,.55);filter:drop-shadow(0 3px 5px rgba(0,0,0,.6));white-space:nowrap}
+  .bt-root .hl-btn:active{transform:translateY(2px) scale(.97)}
+  .hl-pill{font-size:11.5px;line-height:1.1;padding:2px 7px;border-radius:999px;background:#7c471b;color:#fff4d0;text-shadow:none}
+  .hl-pill.ok{background:#1f7a53;color:#fff}
   .hl-fit{position:absolute;left:50%;bottom:0;width:max(100%,56.25vh);width:max(100%,56.25dvh);aspect-ratio:${HALL_W}/${HALL_H};translate:-50% 0}
   .hl-fit.go{transform:scale(2.5);transition:transform .45s cubic-bezier(.5,0,.8,.5)}
   .hl-img{position:absolute;inset:0;width:100%;height:100%;display:block}

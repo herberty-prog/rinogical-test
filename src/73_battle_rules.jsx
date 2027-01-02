@@ -80,10 +80,27 @@ function dateDiffDays(a, b) {
 function normRoom(rec) {
   const src = rec && typeof rec === "object" ? rec : {};
   const arr = Array.isArray(src.f) ? src.f : [];
+  const d1 = typeof src.d1 === "string" ? src.d1 : null;
+  const d2 = typeof src.d2 === "string" ? src.d2 : null;
+  const lastWin = typeof src.lastWin === "string" ? src.lastWin : (d2 || d1 || null);
+  const ok = Math.max(0, Math.floor(Number(src.ok) || 0));
+  const ng = Math.max(0, Math.floor(Number(src.ng) || 0));
   return {
     f: [!!arr[0], !!arr[1], !!arr[2], !!arr[3]],
-    d1: typeof src.d1 === "string" ? src.d1 : null,
-    d2: typeof src.d2 === "string" ? src.d2 : null,
+    d1,
+    d2,
+    lastWin,
+    ok,
+    ng,
+  };
+}
+// 1問答えるたびに部屋ごとの正解数・不正解数を記録する（灯火や勝利記録には触れない）
+function applyRoomAnswer(rec, correct) {
+  const prev = normRoom(rec);
+  return {
+    ...prev,
+    ok: prev.ok + (correct ? 1 : 0),
+    ng: prev.ng + (correct ? 0 : 1),
   };
 }
 function flameCount(rec) {
@@ -133,9 +150,153 @@ function applyRoomWin(rec, { misses = 0, today = localDateStr() } = {}) {
     f[3] = true;
     lit.push(3);
   }
-  const next = { f, d1, d2 };
+  const lastWin = (!prev.lastWin || (dateDiffDays(prev.lastWin, today) ?? 0) >= 0) ? today : prev.lastWin;
+  const next = { f, d1, d2, lastWin, ok: prev.ok, ng: prev.ng };
   const becameGold = !isGoldRoom(prev) && isGoldRoom(next);
   return { next, lit, becameGold };
+}
+
+/* きょうの掲示板のルール（お題3枠の選定・達成・ごほうび判定をここ1か所にまとめる）。決定は docs/game-design.md */
+const BOARD_REVIEW_DAYS = 7;
+const BOARD_REWARD_COINS = 100;
+function allRoomList() {
+  const out = [];
+  const subKeys = ["math", "english", "kokugo", "rika", "shakai"];
+  for (const sk of subKeys) {
+    const R = SUBJECT_ROOMS[sk];
+    if (!R) continue;
+    for (let i = 0; i < R.keys.length; i++) {
+      const uk = R.keys[i];
+      out.push({ id: roomId(sk, uk), sub: sk, unit: uk, idx: i });
+    }
+  }
+  return out;
+}
+function dayHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function normBoard(b) {
+  const src = b && typeof b === "object" ? b : {};
+  const stampDays = Array.isArray(src.stampDays)
+    ? [...new Set(src.stampDays.filter(s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s)))].sort()
+    : [];
+  const stamps = Math.max(stampDays.length, Math.floor(Number(src.stamps) || 0));
+  const items = Array.isArray(src.items) ? src.items.filter(x => x && typeof x.id === "string" && typeof x.sub === "string" && typeof x.unit === "string") : [];
+  const done = Array.isArray(src.done) ? [...new Set(src.done.filter(s => typeof s === "string"))] : [];
+  return {
+    day: typeof src.day === "string" ? src.day : null,
+    items,
+    done,
+    rewarded: !!src.rewarded,
+    stamps,
+    stampDays,
+  };
+}
+// 毎日3つのお題（1:復習 2:まだの部屋 3:苦手）を重複なしで選ぶ。該当がない枠は他条件で埋める
+function pickDailyBoard(rooms, today = localDateStr()) {
+  const all = allRoomList();
+  const entries = all.map(rm => {
+    const r = normRoom(rooms && rooms[rm.id]);
+    const total = r.ok + r.ng;
+    const rate = total > 0 ? r.ok / total : null;
+    const revDays = r.f[0] && r.lastWin ? dateDiffDays(r.lastWin, today) : null;
+    return { ...rm, rec: r, total, rate, revDays };
+  });
+  // 1. 復習：勝ったことがあり最後の勝利から7日以上（古い順）
+  const reviewCands = entries
+    .filter(e => e.rec.f[0] && e.revDays !== null && e.revDays >= BOARD_REVIEW_DAYS)
+    .sort((a, b) => (b.revDays - a.revDays) || (dayHash(today + ":rev:" + a.id) - dayHash(today + ":rev:" + b.id)));
+  // 2. まだの部屋：一度も勝っていない部屋（日ごとに変わる並び）
+  const unwonCands = entries
+    .filter(e => !e.rec.f[0])
+    .sort((a, b) => dayHash(today + ":new:" + a.id) - dayHash(today + ":new:" + b.id));
+  // 3. 苦手：正答率が低い部屋（誤答が1問以上ある部屋を優先。正答率が低い順→誤答が多い順）
+  const weakCands = entries
+    .filter(e => e.total > 0 && e.rec.ng > 0)
+    .sort((a, b) => (a.rate - b.rate) || (b.rec.ng - a.rec.ng) || (dayHash(today + ":weak:" + a.id) - dayHash(today + ":weak:" + b.id)));
+  // 補助プール：勝ったことのある部屋（古い順）＆全室（日替わり順）
+  const olderWon = entries
+    .filter(e => e.rec.f[0])
+    .sort((a, b) => ((b.revDays ?? -1) - (a.revDays ?? -1)) || (dayHash(today + ":old:" + a.id) - dayHash(today + ":old:" + b.id)));
+  const anyRate = entries
+    .filter(e => e.total > 0)
+    .sort((a, b) => (a.rate - b.rate) || (dayHash(today + ":any:" + a.id) - dayHash(today + ":any:" + b.id)));
+  const anyAll = entries.slice().sort((a, b) => dayHash(today + ":all:" + a.id) - dayHash(today + ":all:" + b.id));
+
+  const used = new Set();
+  const usedSubs = new Set();
+  const pickFrom = (list, reason, preferDiffSub = false) => {
+    let found = preferDiffSub ? list.find(e => !used.has(e.id) && !usedSubs.has(e.sub)) : null;
+    if (!found) found = list.find(e => !used.has(e.id));
+    if (!found) return null;
+    used.add(found.id);
+    usedSubs.add(found.sub);
+    return {
+      id: found.id,
+      sub: found.sub,
+      unit: found.unit,
+      reason,
+      days: reason === "review" && found.revDays !== null ? found.revDays : null,
+      rate: reason === "weak" && found.rate !== null ? Math.round(found.rate * 100) : null,
+    };
+  };
+
+  const slots = [
+    { slot: "review", order: [[reviewCands, "review", false], [weakCands, "weak", false], [unwonCands, "unwon", true], [olderWon, "extra", false], [anyAll, "extra", true]] },
+    { slot: "unwon",  order: [[unwonCands, "unwon", true], [reviewCands, "review", false], [weakCands, "weak", false], [olderWon, "extra", false], [anyAll, "extra", true]] },
+    { slot: "weak",   order: [[weakCands, "weak", false], [reviewCands, "review", false], [unwonCands, "unwon", true], [anyRate, "weak", false], [olderWon, "extra", false], [anyAll, "extra", true]] },
+  ];
+  const items = [];
+  for (const s of slots) {
+    let picked = null;
+    for (const [list, reason, diffSub] of s.order) {
+      picked = pickFrom(list, reason, diffSub);
+      if (picked) break;
+    }
+    if (picked) items.push({ slot: s.slot, ...picked });
+  }
+  return items;
+}
+// 今日のお題を返す。同じ日のうちは変えず、日付が変わったら新しくする（持ち越し・ペナルティなし）
+function ensureTodayBoard(board, rooms, today = localDateStr()) {
+  const b = normBoard(board);
+  const validIds = new Set(allRoomList().map(r => r.id));
+  if (b.day === today && b.items.length === 3 && b.items.every(it => validIds.has(it.id))) {
+    return b;
+  }
+  const items = pickDailyBoard(rooms, today);
+  return {
+    day: today,
+    items,
+    done: [],
+    rewarded: b.stampDays.includes(today),
+    stamps: b.stamps,
+    stampDays: b.stampDays,
+  };
+}
+// バトルに勝った時に呼ぶ：今日のお題達成と、3個ぜんぶ達成のごほうび（スタンプ1個＋コイン+100、1日1回）を判定
+function applyBoardWin(board, { id, rooms, today = localDateStr() } = {}) {
+  const cur = ensureTodayBoard(board, rooms, today);
+  const isTarget = cur.items.some(it => it.id === id);
+  if (!isTarget) return { next: cur, cleared: false, allClear: false, bonusCoins: 0, doneCount: cur.done.length };
+  const alreadyDone = cur.done.includes(id);
+  const done = alreadyDone ? cur.done : [...cur.done, id];
+  const allDone = cur.items.length === 3 && cur.items.every(it => done.includes(it.id));
+  let rewarded = cur.rewarded, stamps = cur.stamps, stampDays = cur.stampDays, bonusCoins = 0, allClear = false;
+  if (allDone && !rewarded && !stampDays.includes(today)) {
+    rewarded = true;
+    stamps += 1;
+    stampDays = [...stampDays, today].sort();
+    bonusCoins = BOARD_REWARD_COINS;
+    allClear = true;
+  }
+  const next = { ...cur, done, rewarded, stamps, stampDays };
+  return { next, cleared: !alreadyDone, allClear, bonusCoins, doneCount: done.length };
 }
 // 消す選択肢を n 個えらぶ。正解は絶対にえらばない
 function pickWrong(choices, problem, n) {

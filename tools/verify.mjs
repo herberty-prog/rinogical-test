@@ -451,6 +451,38 @@ for (const [name, keyOf] of tables) checkDuplicates(name, get(name), keyOf, fail
   // 金色になった後にもう一度勝っても becameGold は false、灯火は消えない
   const wAfterGold = applyWin(wDay7.next, { misses: 0, today: "2027-01-01" });
   if (wAfterGold.becameGold || !isGold(wAfterGold.next)) fails.push("金色達成後の再勝利判定がおかしい");
+  // きょうの掲示板のルール（73_battle_rules.jsx）：お題3枠・重複なし・日付固定/切替・3達成ごほうび1日1回
+  const applyAns = get("applyRoomAnswer"), pickBoard = get("pickDailyBoard"), ensureBoard = get("ensureTodayBoard"), applyBWin = get("applyBoardWin");
+  const rAns = applyAns(applyAns(null, false), true);
+  if (rAns.ok !== 1 || rAns.ng !== 1 || rAns.f[0] || rAns.lastWin !== null) fails.push("applyRoomAnswer が正誤だけを記録していない");
+  const bRooms = {
+    math_seifu:   { f: [true, false, false, false], d1: "2026-12-20", d2: null, lastWin: "2026-12-20", ok: 5, ng: 0 }, // 13日前（最古の復習）
+    math_moji:    { f: [true, false, false, false], d1: "2026-12-25", d2: null, lastWin: "2026-12-25", ok: 5, ng: 0 }, // 8日前
+    english_be:   { f: [true, false, false, false], d1: "2027-01-01", d2: null, lastWin: "2027-01-01", ok: 2, ng: 3 }, // 40%（最苦手）
+    kokugo_kanji: { f: [true, false, false, false], d1: "2027-01-01", d2: null, lastWin: "2027-01-01", ok: 4, ng: 1 }, // 80%
+  };
+  const picked = pickBoard(bRooms, "2027-01-02");
+  if (picked.length !== 3 || new Set(picked.map(x => x.id)).size !== 3) fails.push("掲示板のお題が重複なし3個でない");
+  if (picked[0].id !== "math_seifu" || picked[0].reason !== "review") fails.push("掲示板の復習枠が最古の7日以上前を選んでいない");
+  if (picked[1].reason !== "unwon" || bRooms[picked[1].id]) fails.push("掲示板のまだの部屋枠が未勝利部屋でない");
+  if (picked[2].id !== "english_be" || picked[2].reason !== "weak") fails.push("掲示板の苦手枠が正答率最低を選んでいない");
+  // 初回（全室未プレイ）でも他条件で3個重複なく埋まる
+  const pickedEmpty = pickBoard({}, "2027-01-02");
+  if (pickedEmpty.length !== 3 || new Set(pickedEmpty.map(x => x.id)).size !== 3) fails.push("初回時の掲示板フォールバックが3個重複なしでない");
+  // 同じ日は変わらず、翌日は新しくなる
+  const b1 = ensureBoard(null, bRooms, "2027-01-02");
+  const b1Same = ensureBoard(b1, {}, "2027-01-02");
+  if (b1Same.items.map(x => x.id).join() !== b1.items.map(x => x.id).join()) fails.push("同じ日なのに掲示板のお題が変わってしまった");
+  // 3個達成でスタンプ+1・コイン+100（1日1回）、同日再勝利で二重付与しない
+  const bw1 = applyBWin(b1, { id: b1.items[0].id, rooms: bRooms, today: "2027-01-02" });
+  const bw2 = applyBWin(bw1.next, { id: b1.items[1].id, rooms: bRooms, today: "2027-01-02" });
+  const bw3 = applyBWin(bw2.next, { id: b1.items[2].id, rooms: bRooms, today: "2027-01-02" });
+  if (!bw3.allClear || bw3.bonusCoins !== 100 || bw3.next.stamps !== 1 || !bw3.next.stampDays.includes("2027-01-02")) fails.push("掲示板3個達成のごほうび判定がおかしい");
+  const bwDup = applyBWin(bw3.next, { id: b1.items[2].id, rooms: bRooms, today: "2027-01-02" });
+  if (bwDup.allClear || bwDup.bonusCoins !== 0 || bwDup.next.stamps !== 1) fails.push("同日再勝利で掲示板ごほうびが二重付与された");
+  // 翌日になると達成は持ち越さず、スタンプ累計はそのまま残る
+  const bNext = ensureBoard(bw3.next, bRooms, "2027-01-03");
+  if (bNext.day !== "2027-01-03" || bNext.done.length !== 0 || bNext.rewarded || bNext.stamps !== 1) fails.push("翌日の掲示板切替がおかしい");
 }
 
 // ボス画像の存在チェック：社会16部屋は全員分のファイル（assets/ui/<bossImg>.webp）があること。ほか教科も bossImg があれば確かめる

@@ -4,10 +4,12 @@ export default function Rinogical() {
   const [tip] = useState(() => { const a = t("tips"); return a[rint(0, a.length - 1)]; });
   const [character, setCharacter] = useState(null);
   const [nickname, setNickname] = useState("");
-  // coins は全科目共通。level/xp は科目ごと、rooms は部屋IDごとの灯火記録（古いセーブでも空オブジェクトで読める）
-  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } }, rooms: {} });
+  // coins は全科目共通。level/xp は科目ごと、rooms は部屋IDごとの記録、board はきょうの掲示板（古いセーブでも安全に読める）
+  const [player, setPlayer] = useState({ coins: 0, subjects: { math: { level: 1, xp: 0 }, english: { level: 1, xp: 0 }, kokugo: { level: 1, xp: 0 }, rika: { level: 1, xp: 0 }, shakai: { level: 1, xp: 0 } }, rooms: {}, board: null });
   const roomsRef = useRef({});
   roomsRef.current = player.rooms || {};
+  const boardRef = useRef(null);
+  boardRef.current = player.board || null;
   const [subject, setSubject] = useState("math"); // いまプレイ中の科目
   const [unit, setUnit] = useState("seifu");       // いまの単元（数学：正負の数 / 文字式 … 国語：漢字 …）
   const [battleRes, setBattleRes] = useState(null); // 勝ったバトルの記録（開始時レベル・もらったコインとXP）
@@ -65,7 +67,8 @@ export default function Rinogical() {
           };
         }
         const rooms = data.rooms && typeof data.rooms === "object" ? data.rooms : {};
-        setPlayer({ coins: data.coins ?? 0, subjects, rooms });
+        const board = ensureTodayBoard(data.board, rooms);
+        setPlayer({ coins: data.coins ?? 0, subjects, rooms, board });
         setScreen("home"); // 続きから
       } else {
         setScreen("character"); // 新規：初期設定へ
@@ -87,11 +90,22 @@ export default function Rinogical() {
       coins: player.coins,
       subjects: player.subjects,
       rooms: player.rooms || {},
+      board: player.board || null,
       // 互換用（古い形式しか見ない処理があっても困らないように、数学の値を残す）
       level: (player.subjects.math || {}).level ?? 1,
       xp: (player.subjects.math || {}).xp ?? 0,
     });
   }, [player, nickname, character]);
+
+  // ホームや掲示板を開いた時、日付が変わっていれば今日のお題3個を確定させる（同じ日は変わらない）
+  useEffect(() => {
+    if (screen !== "home" && screen !== "board") return;
+    const today = localDateStr();
+    const cur = boardRef.current;
+    if (cur && cur.day === today && Array.isArray(cur.items) && cur.items.length === 3) return;
+    const nextBoard = ensureTodayBoard(cur, roomsRef.current, today);
+    setPlayer(pl => ({ ...pl, board: nextBoard }));
+  }, [screen]);
 
   const font = { fontFamily: "'Hiragino Maru Gothic ProN','Yu Gothic UI','M PLUS Rounded 1c',system-ui,sans-serif" };
   const baseGrad = `radial-gradient(1200px 500px at 50% -10%, ${C.bg2}, ${C.bg0} 70%)`;
@@ -124,13 +138,17 @@ export default function Rinogical() {
             onNext={() => setScreen("tutorial")} />
         )}
         {screen === "tutorial" && <Tutorial char={character} nickname={nickname} onStart={() => setScreen("home")} />}
-        {screen === "home" && <SubjectHome char={character} coins={player.coins} subjects={player.subjects} nickname={nickname}
+        {screen === "home" && <SubjectHome char={character} coins={player.coins} subjects={player.subjects} board={player.board} nickname={nickname}
+          onBoard={() => setScreen("board")}
           onGrimoire={() => setScreen("grimoire")}
           onMath={() => { setSubject("math"); setScreen("trials"); }}
           onEnglish={() => { setSubject("english"); setScreen("trials"); }}
           onKokugo={() => { setSubject("kokugo"); setScreen("trials"); }}
           onRika={() => { setSubject("rika"); setScreen("trials"); }}
           onShakai={() => { setSubject("shakai"); setScreen("trials"); }} />}
+        {screen === "board" && <Board char={character} board={player.board} rooms={player.rooms} coins={player.coins}
+          onPlay={(sk, uk) => { setSubject(sk); setUnit(uk); setBattleReturn("board"); setScreen("battle"); }}
+          onBack={() => setScreen("home")} />}
         {screen === "grimoire" && <Grimoire rooms={player.rooms} onBack={() => setScreen("home")} />}
         {screen === "trials" && <Home char={character} level={prog.level} prog={prog} rooms={player.rooms} coins={player.coins} nickname={nickname} subjectKey={subject}
           onBoss={(i) => { const R = SUBJECT_ROOMS[subject] || SUBJECT_ROOMS.math; setUnit(R.keys[i] || R.keys[0]); setBattleReturn("trials"); setScreen("battle"); }} onBack={() => setScreen("home")} />}
@@ -139,14 +157,30 @@ export default function Rinogical() {
             onWin={(res) => {
               const id = roomId(subject, unit);
               const r = applyRoomWin(roomsRef.current[id], { misses: res.misses, today: res.day });
-              setPlayer(pl => ({ ...pl, rooms: { ...(pl.rooms || {}), [id]: r.next } }));
-              setBattleRes({ ...res, roomId: id, lit: r.lit, becameGold: r.becameGold, roomRec: r.next });
+              const nextRooms = { ...(roomsRef.current || {}), [id]: r.next };
+              const b = applyBoardWin(boardRef.current, { id, rooms: nextRooms, today: res.day });
+              setPlayer(pl => ({
+                ...pl,
+                coins: pl.coins + b.bonusCoins,
+                rooms: { ...(pl.rooms || {}), [id]: r.next },
+                board: b.next,
+              }));
+              setBattleRes({
+                ...res,
+                roomId: id,
+                lit: r.lit,
+                becameGold: r.becameGold,
+                roomRec: r.next,
+                board: { cleared: b.cleared, allClear: b.allClear, bonusCoins: b.bonusCoins, doneCount: b.doneCount },
+              });
               setScreen("victory");
             }} onHome={() => setScreen(battleReturn)} />
         )}
         {screen === "victory" && <Victory char={character} level={prog.level} prog={prog} battleRes={battleRes}
           learned={!battleRes ? [] : newSpells(battleRes.topLv0, topLevel(player.subjects))}
-          coins={player.coins} nickname={nickname} onHome={() => setScreen(battleReturn)} />}
+          coins={player.coins} nickname={nickname}
+          backLabel={battleReturn === "board" ? t("backToBoardBtn") : t("backToTrialsBtn")}
+          onHome={() => setScreen(battleReturn)} />}
       </div>
     </div>
   );

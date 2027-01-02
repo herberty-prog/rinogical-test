@@ -2,33 +2,36 @@
    土台（石の部屋・木の机・札・紙）はバトルの BattleCss を使い、ここでは勝ちの光と並べ方だけを足す */
 const WIN_SPARKS = [[8, 0], [17, 2.1], [26, 3.4], [35, 1.2], [45, 2.8], [56, .5], [65, 3.1], [74, 1.7], [83, 2.5], [92, .9]]; // のぼる光の粒 [左からの％, 始まりのずれ（秒）]
 
-function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], onHome }) {
+function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], backLabel, onHome }) {
   const sprite = char && HERO_SPRITES[char.id]; // 勝ちの動きがあるキャラは、コマ送りで動かす
   const moves = !!(sprite && sprite.win);
   const xpInfo = xpProgress(prog || { level, xp: 0 });
-  const earnedCoins = battleRes ? battleRes.coins : 0;
+  const boardHit = battleRes && battleRes.board && battleRes.board.cleared ? battleRes.board : null;
+  const earnedCoins = (battleRes ? battleRes.coins : 0) + (boardHit ? boardHit.bonusCoins : 0);
   const earnedXp = battleRes ? battleRes.xp : 0;
   const lvFrom = battleRes ? battleRes.lv0 : xpInfo.level;
   const lvUp = xpInfo.level > lvFrom;
   const lit = (battleRes && Array.isArray(battleRes.lit)) ? battleRes.lit : [];
   const becameGold = !!(battleRes && battleRes.becameGold);
   const roomRec = battleRes && battleRes.roomRec ? normRoom(battleRes.roomRec) : null;
-  const packed = lvUp && learned.length > 0 && lit.length > 0;
+  const celebs = (lvUp ? 1 : 0) + (learned.length > 0 ? 1 : 0) + (lit.length > 0 ? 1 : 0) + (boardHit ? 1 : 0);
+  const packed = celebs >= 3;
+  const extra = celebs >= 4;
   const litNames = lit.map(idx => t("flameShort")[idx]).filter(Boolean).join("・");
   return (
     <div className="bt-root vc-root">
       <BattleCss /><VictoryCss />
-      <div className={"bt-stage vc-stage" + (packed ? " packed" : "")}>
+      <div className={"bt-stage vc-stage" + (packed ? " packed" : "") + (extra ? " extra" : "")}>
         <div className="bt-bg"><img src={UI("background")} alt="" /><i style={{ left: "17%", top: "34.5%" }} /><i style={{ left: "41%", top: "40%", animationDelay: "-.7s" }} /></div>
         <div className="vc-rays" /><div className="vc-glow" />
         {WIN_SPARKS.map(([x, d], i) => <b key={i} className="vc-spark" style={{ left: x + "%", animationDelay: `-${d}s` }} />)}
         <h2 className="vc-title">{t("sealBroken")}</h2>
-        <div className={"vc-hero" + (moves ? " sp" : "") + (packed ? " packed" : "")}>
+        <div className={"vc-hero" + (moves ? " sp" : "") + (packed ? " packed" : "") + (extra ? " extra" : "")}>
           {!moves && <div className="bt-shadow" />}
           {moves ? <Sprite set={sprite} act="win" /> : <img src={assetUrl(char?.img)} alt="" />}
         </div>
       </div>
-      <div className={"bt-desk bt-lesson vc-desk" + (packed ? " packed" : "")}>
+      <div className={"bt-desk bt-lesson vc-desk" + (packed ? " packed" : "") + (extra ? " extra" : "")}>
         <div className="bt-plank" />
         <div className="bt-body">
           <div className="bt-paper vc-paper">
@@ -56,6 +59,15 @@ function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], 
                 </div>
               </div>
             )}
+            {boardHit && (
+              <div className={"vc-board" + (boardHit.allClear ? " all" : "")}>
+                <BoardIcon size={18} />
+                <div className="vc-board-tx">
+                  <b>{boardHit.allClear ? t("boardAllVictoryTitle") : t("boardClearOneTitle")}</b>
+                  <small>{boardHit.allClear ? t("boardAllSub") : t("boardClearOneSub", boardHit.doneCount)}</small>
+                </div>
+              </div>
+            )}
             <div className="vc-xp">
               <div className="vc-xp-head">
                 <span className="vc-xp-lv"><Star size={14} color="#c98014" fill="#ffd56b" />{t("lvLabel", xpInfo.level)}</span>
@@ -77,7 +89,7 @@ function Victory({ char, level, prog, battleRes, coins, nickname, learned = [], 
               <div><b>{t("battleXp", earnedXp)}</b><small>{t("nowLv", xpInfo.level)}</small></div>
             </div>
           </div>
-          <button className="rino-btn bt-gold vc-back" onClick={onHome}>{t("backToTrialsBtn")}</button>
+          <button className="rino-btn bt-gold vc-back" onClick={onHome}>{backLabel || t("backToTrialsBtn")}</button>
         </div>
       </div>
     </div>
@@ -90,6 +102,7 @@ function VictoryCss() {
   @keyframes vc-in{0%{opacity:0;filter:brightness(2.2)}100%{opacity:1;filter:none}}
   .bt-root .bt-stage.vc-stage{min-height:360px}
   .bt-root .bt-stage.vc-stage.packed{min-height:330px}
+  .bt-root .bt-stage.vc-stage.extra{min-height:275px}
   .vc-stage .bt-bg{bottom:0;width:155%;min-width:604px;transform:translate(-50%,45.5%)}
   .vc-rays{position:absolute;left:50%;bottom:-190px;width:760px;height:760px;margin-left:-380px;border-radius:50%;background:repeating-conic-gradient(rgba(255,200,105,.34) 0 9deg,rgba(255,200,105,0) 15deg 24deg,rgba(255,200,105,.34) 30deg);-webkit-mask:radial-gradient(#000 12%,transparent 62%);mask:radial-gradient(#000 12%,transparent 62%);animation:vc-turn 60s linear infinite}
   @keyframes vc-turn{100%{transform:rotate(360deg)}}
@@ -104,10 +117,12 @@ function VictoryCss() {
   @keyframes vc-hop{0%,45%,100%{transform:none}8%{transform:scale(1.05,.94)}24%{transform:translateY(-24px) scale(.98,1.03)}40%{transform:scale(1.04,.95)}}
   .vc-hero.sp{width:330px;margin-left:-110px;bottom:32px}
   .vc-hero.sp.packed{width:296px;margin-left:-99px;bottom:22px}
+  .vc-hero.sp.extra{width:254px;margin-left:-85px;bottom:14px}
   .bt-lesson.vc-desk{flex:0 0 auto}
   .vc-desk .bt-body{min-height:0;padding:4px 20px calc(var(--bot) + 12px)}
   .vc-desk.packed .bt-body{padding:2px 20px calc(var(--bot) + 10px)}
   .bt-lesson .vc-paper{flex:0 0 auto;text-align:center;border-width:15px 18px;padding:0 3px 2px}
+  .vc-desk.extra .vc-paper{border-width:12px 16px}
   .vc-paper p{margin:0;font-size:14px;line-height:1.4}.vc-paper>b{display:block;font-size:20px;line-height:1.4;color:#6b3f8f}
   .vc-desk.packed .vc-paper p{font-size:13px;line-height:1.3}.vc-desk.packed .vc-paper>b{font-size:18px;line-height:1.3}
   .vc-lvup{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:7px;padding:6px 12px;border-radius:10px;background:linear-gradient(180deg,#fff4c2,#f7d36f);border:2px solid #c9861d;color:#5a2e08;font-size:15px;line-height:1.25;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 5px rgba(90,46,8,.22);animation:rino-pop .35s ease .2s both;white-space:nowrap}
@@ -115,7 +130,7 @@ function VictoryCss() {
   .vc-lvup svg{flex:none}.vc-lvup strong{font-size:16px;color:#7a3806;letter-spacing:.2px}
   .vc-learn{display:flex;align-items:center;gap:10px;text-align:left;margin-top:7px;padding-top:7px;border-top:2px solid rgba(120,80,40,.22)}
   .vc-desk.packed .vc-learn{margin-top:5px;padding-top:5px;gap:8px}
-  .vc-learn img{width:42px;height:42px;object-fit:contain;flex:none}.vc-desk.packed .vc-learn img{width:38px;height:38px}
+  .vc-learn img{width:42px;height:42px;object-fit:contain;flex:none}.vc-desk.packed .vc-learn img{width:38px;height:38px}.vc-desk.extra .vc-learn img{width:34px;height:34px}
   .vc-learn b{display:block;font-size:14.5px;line-height:1.3;letter-spacing:-.4px}.vc-learn small{display:block;font-size:12.5px;color:#8a4a2c}
   .vc-flame{display:flex;align-items:center;gap:10px;text-align:left;margin-top:7px;padding:6px 10px;border-radius:10px;background:linear-gradient(180deg,#fff7e4,#f5e2ba);border:1.5px solid #c6914b;box-shadow:inset 0 1px 0 rgba(255,255,255,.65);animation:rino-pop .35s ease .28s both}
   .vc-desk.packed .vc-flame{margin-top:5px;padding:5px 9px;gap:8px}
@@ -124,6 +139,12 @@ function VictoryCss() {
   .vc-flame-tx b{display:block;font-size:14px;line-height:1.25;color:#5a2e08}
   .vc-flame.gold .vc-flame-tx b{color:#7a3806;font-size:14.5px}
   .vc-flame-tx small{display:block;font-size:11.5px;line-height:1.3;color:#8a4a2c}
+  .vc-board{display:flex;align-items:center;gap:9px;text-align:left;margin-top:7px;padding:6px 10px;border-radius:10px;background:linear-gradient(180deg,#e9f8ee,#d0eedb);border:1.5px solid #2b8a57;color:#174a30;animation:rino-pop .35s ease .32s both}
+  .vc-desk.packed .vc-board{margin-top:5px;padding:5px 9px;gap:8px}
+  .vc-board.all{background:linear-gradient(180deg,#fff7cb,#f7d36f);border:2px solid #d49012;color:#6b3406;box-shadow:0 0 10px rgba(255,196,55,.45)}
+  .vc-board-tx{min-width:0;flex:1}
+  .vc-board-tx b{display:block;font-size:13.5px;line-height:1.25}
+  .vc-board-tx small{display:block;font-size:11.5px;line-height:1.25;opacity:.92}
   .vc-xp{margin-top:7px;padding-top:7px;border-top:2px solid rgba(120,80,40,.22);text-align:left}
   .vc-desk.packed .vc-xp{margin-top:5px;padding-top:5px}
   .vc-xp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;line-height:1.25}
@@ -138,7 +159,8 @@ function VictoryCss() {
   .vc-desk.packed .vc-stat{min-height:44px}
   .vc-stat svg{flex:none}.vc-stat b{display:block;font-size:15px;line-height:1.2;color:#fff4d6;white-space:nowrap}.vc-stat small{display:block;font-size:11px;line-height:1.25;color:#e4c99b;white-space:nowrap}
   .vc-back{width:100%;height:62px}
-  .vc-desk.packed .vc-back{height:56px}
+  .vc-desk.packed .vc-back{height:54px}
+  .vc-desk.extra .vc-back{height:50px}
   .fl-ic.fresh{animation:fl-pop .5s cubic-bezier(.2,1.6,.4,1) .25s both}
   @keyframes fl-pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
   `}</style>;

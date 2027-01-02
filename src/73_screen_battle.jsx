@@ -146,7 +146,9 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       setPlayer(pl => {
         const cur = (pl.subjects && pl.subjects[subjectKey]) || { level: 1, xp: 0 };
         const nextCur = addXp(cur, XP_PER_HIT);
-        return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur } };
+        const rid = roomId(subjectKey, unitKey);
+        const nextRoom = applyRoomAnswer(pl.rooms && pl.rooms[rid], true);
+        return { ...pl, coins: pl.coins + COIN_PER_HIT, subjects: { ...pl.subjects, [subjectKey]: nextCur }, rooms: { ...(pl.rooms || {}), [rid]: nextRoom } };
       });
       if (nb <= 0) {
         const winDay = localDateStr(); // 日付は勝った時点で決める（端末の現地日付）
@@ -157,6 +159,11 @@ function Battle({ char, player, setPlayer, subjectKey, unitKey, prog, nickname, 
       } // とどめの演出が終わってから
     } else {
       gained.current.misses += 1;
+      setPlayer(pl => {
+        const rid = roomId(subjectKey, unitKey);
+        const nextRoom = applyRoomAnswer(pl.rooms && pl.rooms[rid], false);
+        return { ...pl, rooms: { ...(pl.rooms || {}), [rid]: nextRoom } };
+      });
       setMood("sad");
       setStrike(true); strikeTimer.current = setTimeout(() => setStrike(false), 1250);
       if (shield) { setShield(false); setGuarded(true); } // 盾：ダメージ0、コンボも切れない
